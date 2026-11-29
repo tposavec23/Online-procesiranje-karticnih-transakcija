@@ -62,6 +62,11 @@ class LoginViewModel(
         }
     }
 
+    fun logout() {
+        sessionManager.clear()
+        _state.value = LoginUiState()
+    }
+
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

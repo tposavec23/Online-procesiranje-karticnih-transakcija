@@ -57,8 +57,8 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                     when (user.role) {
-                        Role.MERCHANT -> MerchantHome(user = user, onLogout = { /* WBL-189 */ })
-                        Role.ADMIN -> AdminHome(user = user, onLogout = { /* WBL-189 */ })
+                        Role.MERCHANT -> MerchantHome(user = user, onLogout = loginViewModel::logout)
+                        Role.ADMIN -> AdminHome(user = user, onLogout = loginViewModel::logout)
                     }
                 }
             }
