@@ -1,10 +1,7 @@
 package config
 
 import (
-	"crypto/rand"
-	"encoding/base64"
 	"fmt"
-	"log"
 	"os"
 )
 
@@ -15,8 +12,8 @@ type Config struct {
 	JWTSecret   string
 }
 
-// Load reads the settings from environment variables and returns an error if any required one is missing.
-// JWT_SECRET is optional: if it is not set, a random secret is generated on every start.
+const minJWTSecretLength = 32
+
 func Load() (Config, error) {
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -30,12 +27,10 @@ func Load() (Config, error) {
 
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if jwtSecret == "" {
-		generated, err := generateSecret()
-		if err != nil {
-			return Config{}, fmt.Errorf("generate JWT secret: %w", err)
-		}
-		jwtSecret = generated
-		log.Println("JWT_SECRET is not set; using a random secret, tokens will be invalid after restart")
+		return Config{}, fmt.Errorf("JWT_SECRET is not set")
+	}
+	if len(jwtSecret) < minJWTSecretLength {
+		return Config{}, fmt.Errorf("JWT_SECRET must be at least %d bytes long (got %d)", minJWTSecretLength, len(jwtSecret))
 	}
 
 	return Config{
@@ -43,12 +38,4 @@ func Load() (Config, error) {
 		Port:        port,
 		JWTSecret:   jwtSecret,
 	}, nil
-}
-
-func generateSecret() (string, error) {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return base64.StdEncoding.EncodeToString(b), nil
 }
