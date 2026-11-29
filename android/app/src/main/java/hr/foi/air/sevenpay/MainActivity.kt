@@ -35,6 +35,8 @@ import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueViewModel
 import hr.foi.air.sevenpay.ui.login.LoginScreen
 import hr.foi.air.sevenpay.ui.login.LoginViewModel
 import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
+import hr.foi.air.sevenpay.core.model.User
+import hr.foi.air.sevenpay.ui.account.AccountScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,8 +57,8 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                     when (user.role) {
-                        Role.MERCHANT -> MerchantHome(userId = user.id)
-                        Role.ADMIN -> AdminHome()
+                        Role.MERCHANT -> MerchantHome(user = user, onLogout = { /* WBL-189 */ })
+                        Role.ADMIN -> AdminHome(user = user, onLogout = { /* WBL-189 */ })
                     }
                 }
             }
@@ -65,7 +67,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MerchantHome(userId: Int) {
+private fun MerchantHome(user: User, onLogout: () -> Unit) {
     var selectedTab by rememberSaveable {
         mutableStateOf(MerchantTab.ARTICLES)
     }
@@ -74,9 +76,10 @@ private fun MerchantHome(userId: Int) {
     }
 
     val cartViewModel: CartViewModel = viewModel(
-        key = "cart-$userId",
-        factory = CartViewModel.factory(userId)
+        key = "cart-${user.id}",
+        factory = CartViewModel.factory(user.id)
     )
+
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(cartViewModel) {
@@ -137,14 +140,15 @@ private fun MerchantHome(userId: Int) {
                         )
                     }
                 }
-                MerchantTab.CART, MerchantTab.TRANSACTIONS, MerchantTab.ACCOUNT -> Text(selectedTab.title)
+                MerchantTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)
+                MerchantTab.CART, MerchantTab.TRANSACTIONS -> Text(selectedTab.title)
             }
         }
     }
 }
 
 @Composable
-private fun AdminHome() {
+private fun AdminHome(user: User, onLogout: () -> Unit) {
     var selectedTab by rememberSaveable {
         mutableStateOf(AdminTab.USERS)
     }
@@ -173,7 +177,8 @@ private fun AdminHome() {
                         onRetry = userListViewModel::loadUsers
                     )
                 }
-                AdminTab.ARTICLES, AdminTab.CATEGORIES, AdminTab.ACCOUNT -> Text(selectedTab.title)
+                AdminTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)
+                AdminTab.ARTICLES, AdminTab.CATEGORIES -> Text(selectedTab.title)
             }
         }
     }
