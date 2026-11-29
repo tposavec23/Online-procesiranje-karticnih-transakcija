@@ -6,7 +6,7 @@ import hr.foi.air.sevenpay.core.data.CatalogueRepository
 import hr.foi.air.sevenpay.core.data.NetworkAccountRepository
 import hr.foi.air.sevenpay.core.data.NetworkCartRepository
 import hr.foi.air.sevenpay.core.data.NetworkCatalogueRepository
-import hr.foi.air.sevenpay.core.data.SessionManager
+import hr.foi.air.sevenpay.core.network.SessionManager
 import hr.foi.air.sevenpay.core.network.ApiClient
 
 class AppContainer {

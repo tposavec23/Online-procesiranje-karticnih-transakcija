@@ -1,4 +1,4 @@
-package hr.foi.air.sevenpay.core.data
+package hr.foi.air.sevenpay.core.network
 
 class SessionManager {
 

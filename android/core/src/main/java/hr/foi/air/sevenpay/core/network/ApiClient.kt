@@ -1,7 +1,6 @@
 package hr.foi.air.sevenpay.core.network
 
 import hr.foi.air.sevenpay.core.BuildConfig
-import hr.foi.air.sevenpay.core.data.SessionManager
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory

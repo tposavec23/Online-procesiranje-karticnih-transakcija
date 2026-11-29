@@ -4,6 +4,7 @@ import hr.foi.air.sevenpay.core.exception.InvalidCredentialsException
 import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.core.network.AccountApi
 import hr.foi.air.sevenpay.core.network.LoginRequest
+import hr.foi.air.sevenpay.core.network.SessionManager
 import retrofit2.HttpException
 
 interface AccountRepository {
