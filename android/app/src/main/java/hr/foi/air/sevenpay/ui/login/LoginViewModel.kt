@@ -46,7 +46,7 @@ class LoginViewModel(
         val current = _state.value
         if (!current.canSubmit) return
 
-        _state.update { it.copy(isLoading = true, errorMessage = null) }
+        _state.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
 
         viewModelScope.launch {
             try {
@@ -64,7 +64,11 @@ class LoginViewModel(
 
     fun logout() {
         sessionManager.clear()
-        _state.value = LoginUiState()
+        _state.value = LoginUiState(infoMessage = LoginInfoMessages.LOGOUT_SUCCESS)
+    }
+
+    fun onInfoMessageShown() {
+        _state.update { it.copy(infoMessage = null) }
     }
 
     companion object {

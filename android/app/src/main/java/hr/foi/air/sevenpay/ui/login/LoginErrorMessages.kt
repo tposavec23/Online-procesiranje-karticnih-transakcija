@@ -17,3 +17,7 @@ object LoginErrorMessages {
         else -> UNKNOWN
     }
 }
+
+object LoginInfoMessages {
+    const val LOGOUT_SUCCESS = "Odjava je uspješna."
+}

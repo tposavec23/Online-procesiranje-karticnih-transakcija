@@ -53,7 +53,8 @@ class MainActivity : ComponentActivity() {
                         state = loginState,
                         onUsernameChange = loginViewModel::onUsernameChange,
                         onPasswordChange = loginViewModel::onPasswordChange,
-                        onLoginClick = loginViewModel::login
+                        onLoginClick = loginViewModel::login,
+                        onInfoMessageShown = loginViewModel::onInfoMessageShown
                     )
                 } else {
                     when (user.role) {
