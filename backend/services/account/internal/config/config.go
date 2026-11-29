@@ -9,9 +9,11 @@ import (
 type Config struct {
 	DatabaseURL string
 	Port        string
+	JWTSecret   string
 }
 
-// Load reads the settings from environment variables and returns an error if any of them is missing.
+const minJWTSecretLength = 32
+
 func Load() (Config, error) {
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -23,8 +25,17 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("DATABASE_URL is not set")
 	}
 
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		return Config{}, fmt.Errorf("JWT_SECRET is not set")
+	}
+	if len(jwtSecret) < minJWTSecretLength {
+		return Config{}, fmt.Errorf("JWT_SECRET must be at least %d bytes long (got %d)", minJWTSecretLength, len(jwtSecret))
+	}
+
 	return Config{
 		DatabaseURL: databaseURL,
 		Port:        port,
+		JWTSecret:   jwtSecret,
 	}, nil
 }
