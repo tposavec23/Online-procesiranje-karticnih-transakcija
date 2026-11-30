@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,19 +52,28 @@ fun CartScreen(
         Spacer(Modifier.height(16.dp))
 
         when (state) {
-            CartUiState.Loading -> Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
+            CartUiState.Loading -> CenteredContent {
                 CircularProgressIndicator(color = Raspberry)
             }
 
-            is CartUiState.Success -> LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 16.dp)
-            ) {
-                items(state.cart.items, key = { it.articleId }) { item ->
-                    CartItemCard(item)
+            is CartUiState.Success -> {
+                if (state.cart.items.isEmpty()) {
+                    CenteredContent {
+                        Text(
+                            "Košarica je prazna.",
+                            color = SecondaryText,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(bottom = 16.dp)
+                    ) {
+                        items(state.cart.items, key = { it.articleId }) { item ->
+                            CartItemCard(item)
+                        }
+                    }
                 }
             }
 
@@ -103,6 +113,16 @@ private fun CartItemCard(item: CartItem) {
     }
 }
 
+@Composable
+private fun CenteredContent(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
 private val sampleCart = Cart(
     items = listOf(
         CartItem(1, "S-001", "Čokoladna torta", 2, 450, 900),
@@ -116,6 +136,14 @@ private val sampleCart = Cart(
 private fun CartScreenPreview() {
     SevenPayTheme {
         CartScreen(CartUiState.Success(sampleCart))
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CartScreenEmptyPreview() {
+    SevenPayTheme {
+        CartScreen(CartUiState.Success(Cart(items = emptyList(), totalPrice = 0)))
     }
 }
 
