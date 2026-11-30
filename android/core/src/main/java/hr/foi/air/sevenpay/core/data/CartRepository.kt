@@ -9,6 +9,7 @@ import retrofit2.HttpException
 
 interface CartRepository {
     suspend fun addToCart(articleId: Int, quantity: Int): Cart
+    suspend fun getCart(): Cart
 }
 
 class NetworkCartRepository(
@@ -26,4 +27,5 @@ class NetworkCartRepository(
             throw e
         }
     }
+    override suspend fun getCart(): Cart = api.getCart()
 }
