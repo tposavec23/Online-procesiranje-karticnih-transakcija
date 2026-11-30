@@ -1,0 +1,128 @@
+package hr.foi.air.sevenpay.ui.cart
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import hr.foi.air.sevenpay.core.model.Cart
+import hr.foi.air.sevenpay.core.model.CartItem
+import hr.foi.air.sevenpay.ui.catalogue.cart.CartUiState
+import hr.foi.air.sevenpay.ui.theme.Border
+import hr.foi.air.sevenpay.ui.theme.CreamBackground
+import hr.foi.air.sevenpay.ui.theme.Raspberry
+import hr.foi.air.sevenpay.ui.theme.SecondaryText
+import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
+
+@Composable
+fun CartScreen(
+    state: CartUiState,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(CreamBackground)
+            .padding(horizontal = 16.dp)
+    ) {
+        Spacer(Modifier.height(16.dp))
+        Text("Košarica", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(16.dp))
+
+        when (state) {
+            CartUiState.Loading -> Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = Raspberry)
+            }
+
+            is CartUiState.Success -> LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                items(state.cart.items, key = { it.articleId }) { item ->
+                    CartItemCard(item)
+                }
+            }
+
+            is CartUiState.Error -> Unit // Error display is added in WBL-228.
+        }
+    }
+}
+
+@Composable
+private fun CartItemCard(item: CartItem) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Border)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                text = item.code,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = SecondaryText
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = item.name,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Količina: ${item.quantity}",
+                fontSize = 14.sp,
+                color = SecondaryText
+            )
+        }
+    }
+}
+
+private val sampleCart = Cart(
+    items = listOf(
+        CartItem(1, "S-001", "Čokoladna torta", 2, 450, 900),
+        CartItem(2, "S-002", "Sacher kocka", 1, 380, 380)
+    ),
+    totalPrice = 1280
+)
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CartScreenPreview() {
+    SevenPayTheme {
+        CartScreen(CartUiState.Success(sampleCart))
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CartScreenLoadingPreview() {
+    SevenPayTheme {
+        CartScreen(CartUiState.Loading)
+    }
+}
