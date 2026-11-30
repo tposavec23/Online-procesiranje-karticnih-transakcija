@@ -7,6 +7,7 @@ data class LoginUiState(
     val password: String = "",
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    val infoMessage: String? = null,
     val loggedInUser: User? = null
 ) {
     // Login request is sent only when both fields contain non-blank text.
