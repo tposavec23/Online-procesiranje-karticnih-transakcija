@@ -78,7 +78,7 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
 
     val cartViewModel: CartViewModel = viewModel(
         key = "cart-${user.id}",
-        factory = CartViewModel.factory(user.id)
+        factory = CartViewModel.Factory
     )
 
     val snackbarHostState = remember { SnackbarHostState() }
