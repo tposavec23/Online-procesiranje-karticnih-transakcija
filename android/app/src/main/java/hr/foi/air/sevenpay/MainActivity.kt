@@ -145,7 +145,10 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                 MerchantTab.CART -> {
                     val cartState by cartViewModel.state.collectAsStateWithLifecycle()
 
-                    CartScreen(state = cartState)
+                    CartScreen(
+                        state = cartState,
+                        onRetry = cartViewModel::loadCart
+                    )
                 }
                 MerchantTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)
                 MerchantTab.TRANSACTIONS -> Text(selectedTab.title)
