@@ -28,6 +28,7 @@ import hr.foi.air.sevenpay.navigation.BottomNavigationBar
 import hr.foi.air.sevenpay.navigation.MerchantTab
 import hr.foi.air.sevenpay.ui.admin.users.UserListScreen
 import hr.foi.air.sevenpay.ui.admin.users.UserListViewModel
+import hr.foi.air.sevenpay.ui.cart.CartScreen
 import hr.foi.air.sevenpay.ui.cart.CartViewModel
 import hr.foi.air.sevenpay.ui.catalogue.detail.ArticleDetailRoute
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueScreen
@@ -141,8 +142,13 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                         )
                     }
                 }
+                MerchantTab.CART -> {
+                    val cartState by cartViewModel.state.collectAsStateWithLifecycle()
+
+                    CartScreen(state = cartState)
+                }
                 MerchantTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)
-                MerchantTab.CART, MerchantTab.TRANSACTIONS -> Text(selectedTab.title)
+                MerchantTab.TRANSACTIONS -> Text(selectedTab.title)
             }
         }
     }
