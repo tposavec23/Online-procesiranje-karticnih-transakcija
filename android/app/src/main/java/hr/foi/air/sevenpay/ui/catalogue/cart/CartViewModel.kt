@@ -56,7 +56,9 @@ class CartViewModel(
 
         viewModelScope.launch {
             val message = try {
-                cartRepository.addToCart(article.id, quantity)
+                // The server returns the updated cart, so the cart screen is refreshed without another request.
+                val cart = cartRepository.addToCart(article.id, quantity)
+                _state.value = CartUiState.Success(cart)
                 if (quantity > 1) {
                     "Dodano u košaricu: ${article.name} × $quantity"
                 } else {
