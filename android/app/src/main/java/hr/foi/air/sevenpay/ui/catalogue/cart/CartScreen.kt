@@ -14,9 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -39,6 +42,7 @@ import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
 @Composable
 fun CartScreen(
     state: CartUiState,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -77,7 +81,22 @@ fun CartScreen(
                 }
             }
 
-            is CartUiState.Error -> Unit // Error display is added in WBL-228.
+            is CartUiState.Error -> CenteredContent {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        state.message,
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = onRetry,
+                        colors = ButtonDefaults.buttonColors(containerColor = Raspberry)
+                    ) {
+                        Text("Pokušaj ponovno")
+                    }
+                }
+            }
         }
     }
 }
@@ -135,7 +154,7 @@ private val sampleCart = Cart(
 @Composable
 private fun CartScreenPreview() {
     SevenPayTheme {
-        CartScreen(CartUiState.Success(sampleCart))
+        CartScreen(CartUiState.Success(sampleCart), onRetry = {})
     }
 }
 
@@ -143,7 +162,7 @@ private fun CartScreenPreview() {
 @Composable
 private fun CartScreenEmptyPreview() {
     SevenPayTheme {
-        CartScreen(CartUiState.Success(Cart(items = emptyList(), totalPrice = 0)))
+        CartScreen(CartUiState.Success(Cart(items = emptyList(), totalPrice = 0)), onRetry = {})
     }
 }
 
@@ -151,6 +170,17 @@ private fun CartScreenEmptyPreview() {
 @Composable
 private fun CartScreenLoadingPreview() {
     SevenPayTheme {
-        CartScreen(CartUiState.Loading)
+        CartScreen(CartUiState.Loading, onRetry = {})
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CartScreenErrorPreview() {
+    SevenPayTheme {
+        CartScreen(
+            CartUiState.Error("Dohvat košarice nije uspio. Provjerite vezu i pokušajte ponovno."),
+            onRetry = {}
+        )
     }
 }
