@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 class CartViewModel(
-    private val userId: Int,
     private val cartRepository: CartRepository
 ) : ViewModel() {
 
@@ -34,7 +33,7 @@ class CartViewModel(
 
         viewModelScope.launch {
             val message = try {
-                cartRepository.addToCart(userId, article.id, quantity)
+                cartRepository.addToCart( article.id, quantity)
                 if (quantity > 1) {
                     "Dodano u košaricu: ${article.name} × $quantity"
                 } else {
@@ -56,10 +55,10 @@ class CartViewModel(
     }
 
     companion object {
-        fun factory(userId: Int): ViewModelProvider.Factory = viewModelFactory {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val application = this[APPLICATION_KEY] as SevenPayApplication
-                CartViewModel(userId, application.container.cartRepository)
+                CartViewModel(application.container.cartRepository)
             }
         }
     }
