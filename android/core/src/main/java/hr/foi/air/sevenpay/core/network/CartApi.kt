@@ -2,6 +2,7 @@ package hr.foi.air.sevenpay.core.network
 
 import hr.foi.air.sevenpay.core.model.Cart
 import retrofit2.http.Body
+import retrofit2.http.GET
 import retrofit2.http.POST
 
 data class AddToCartRequest(
@@ -13,4 +14,7 @@ interface CartApi {
     // The user is recognised by the token that ApiClient adds to every request.
     @POST("api/cart/items")
     suspend fun addItem(@Body request: AddToCartRequest): Cart
+
+    @GET("api/cart")
+    suspend fun getCart(): Cart
 }
