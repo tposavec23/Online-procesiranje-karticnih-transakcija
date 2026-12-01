@@ -30,12 +30,13 @@ func main() {
 		log.Fatalf("database ping: %v", err)
 	}
 
+	auth := catalogue.NewAuthenticator(cfg.JWTSecret)
 	repo := catalogue.NewArticleRepository(db)
 	svc := catalogue.NewArticleService(repo)
 	handler := catalogue.NewHandler(svc)
 	cartRepo := catalogue.NewCartRepository(db)
 	cartSvc := catalogue.NewCartService(cartRepo)
-	cartHandler := catalogue.NewCartHandler(cartSvc)
+	cartHandler := catalogue.NewCartHandler(cartSvc, auth)
 
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)

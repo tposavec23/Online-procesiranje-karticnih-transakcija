@@ -5,21 +5,21 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"strconv"
 )
 
 // CartHandler translates HTTP requests into cart service calls.
 type CartHandler struct {
 	service *CartService
+	auth    *Authenticator
 }
 
-func NewCartHandler(service *CartService) *CartHandler {
-	return &CartHandler{service: service}
+func NewCartHandler(service *CartService, auth *Authenticator) *CartHandler {
+	return &CartHandler{service: service, auth: auth}
 }
 
 func (h *CartHandler) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/cart", h.getCart)
-	mux.HandleFunc("POST /api/cart/items", h.addItem)
+	mux.HandleFunc("GET /api/cart", h.auth.Require(h.getCart))
+	mux.HandleFunc("POST /api/cart/items", h.auth.Require(h.addItem))
 }
 
 type addItemRequest struct {
@@ -28,8 +28,9 @@ type addItemRequest struct {
 }
 
 func (h *CartHandler) getCart(w http.ResponseWriter, r *http.Request) {
-	userID, ok := userIDFromRequest(w, r)
+	userID, ok := userIDFromContext(r.Context())
 	if !ok {
+		http.Error(w, "missing or invalid token", http.StatusUnauthorized)
 		return
 	}
 
@@ -43,8 +44,9 @@ func (h *CartHandler) getCart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CartHandler) addItem(w http.ResponseWriter, r *http.Request) {
-	userID, ok := userIDFromRequest(w, r)
+	userID, ok := userIDFromContext(r.Context())
 	if !ok {
+		http.Error(w, "missing or invalid token", http.StatusUnauthorized)
 		return
 	}
 
@@ -73,14 +75,4 @@ func (h *CartHandler) addItem(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, cart)
 	}
-}
-
-// The login service returns no token, so for now the user id comes from a header.
-func userIDFromRequest(w http.ResponseWriter, r *http.Request) (int, bool) {
-	id, err := strconv.Atoi(r.Header.Get("X-User-Id"))
-	if err != nil || id < 1 {
-		http.Error(w, "missing or invalid X-User-Id header", http.StatusUnauthorized)
-		return 0, false
-	}
-	return id, true
 }

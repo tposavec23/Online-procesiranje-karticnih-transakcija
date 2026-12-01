@@ -8,16 +8,17 @@ import hr.foi.air.sevenpay.core.network.CartApi
 import retrofit2.HttpException
 
 interface CartRepository {
-    suspend fun addToCart(userId: Int, articleId: Int, quantity: Int): Cart
+    suspend fun addToCart(articleId: Int, quantity: Int): Cart
+    suspend fun getCart(): Cart
 }
 
 class NetworkCartRepository(
     private val api: CartApi
 ) : CartRepository {
 
-    override suspend fun addToCart(userId: Int, articleId: Int, quantity: Int): Cart {
+    override suspend fun addToCart(articleId: Int, quantity: Int): Cart {
         try {
-            return api.addItem(userId, AddToCartRequest(articleId, quantity))
+            return api.addItem(AddToCartRequest(articleId, quantity))
         } catch (e: HttpException) {
             when (e.code()) {
                 404 -> throw ArticleNotFoundException()
@@ -26,4 +27,5 @@ class NetworkCartRepository(
             throw e
         }
     }
+    override suspend fun getCart(): Cart = api.getCart()
 }

@@ -28,7 +28,8 @@ import hr.foi.air.sevenpay.navigation.BottomNavigationBar
 import hr.foi.air.sevenpay.navigation.MerchantTab
 import hr.foi.air.sevenpay.ui.admin.users.UserListScreen
 import hr.foi.air.sevenpay.ui.admin.users.UserListViewModel
-import hr.foi.air.sevenpay.ui.cart.CartViewModel
+import hr.foi.air.sevenpay.ui.catalogue.cart.CartScreen
+import hr.foi.air.sevenpay.ui.catalogue.cart.CartViewModel
 import hr.foi.air.sevenpay.ui.catalogue.detail.ArticleDetailRoute
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueScreen
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueViewModel
@@ -78,7 +79,7 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
 
     val cartViewModel: CartViewModel = viewModel(
         key = "cart-${user.id}",
-        factory = CartViewModel.factory(user.id)
+        factory = CartViewModel.Factory
     )
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -141,8 +142,16 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                         )
                     }
                 }
+                MerchantTab.CART -> {
+                    val cartState by cartViewModel.state.collectAsStateWithLifecycle()
+
+                    CartScreen(
+                        state = cartState,
+                        onRetry = cartViewModel::loadCart
+                    )
+                }
                 MerchantTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)
-                MerchantTab.CART, MerchantTab.TRANSACTIONS -> Text(selectedTab.title)
+                MerchantTab.TRANSACTIONS -> Text(selectedTab.title)
             }
         }
     }
