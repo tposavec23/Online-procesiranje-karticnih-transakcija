@@ -17,6 +17,14 @@ type loginResponse struct {
 	Token string `json:"token"`
 	User  User   `json:"user"`
 }
+
+type createUserRequest struct {
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	Username  string `json:"username"`
+	Password  string `json:"password"`
+	Role      Role   `json:"role"`
+}
 type Handler struct {
 	auth   *AuthService
 	tokens *TokenService
@@ -87,4 +95,8 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 
 func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
+}
+
+func writeFieldError(w http.ResponseWriter, status int, e *validationError) {
+	writeJSON(w, status, e)
 }
