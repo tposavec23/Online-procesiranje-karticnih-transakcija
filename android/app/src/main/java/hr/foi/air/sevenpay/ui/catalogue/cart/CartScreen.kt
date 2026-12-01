@@ -1,4 +1,4 @@
-package hr.foi.air.sevenpay.ui.cart
+package hr.foi.air.sevenpay.ui.catalogue.cart
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
