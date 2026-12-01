@@ -69,3 +69,20 @@ func (r *UserRepository) findAll(ctx context.Context) ([]User, error) {
 	}
 	return users, nil
 }
+
+func (r *UserRepository) insert(ctx context.Context, u User) (User, error) {
+	err := r.db.QueryRow(ctx, `
+		INSERT INTO account.users (first_name, last_name, username, password_hash, role)
+		VALUES ($1, $2, $3, $4, $5)
+		RETURNING user_id, active`,
+		u.FirstName, u.LastName, u.Username, u.PasswordHash, string(u.Role)).
+		Scan(&u.ID, &u.Active)
+
+	if isUniqueViolation(err) {
+		return User{}, errUsernameTaken
+	}
+	if err != nil {
+		return User{}, fmt.Errorf("insert user: %w", err)
+	}
+	return u, nil
+}

@@ -52,6 +52,23 @@ func (s *UserService) listUsers(ctx context.Context) ([]User, error) {
 	return s.repo.findAll(ctx)
 }
 
+func (s *UserService) createUser(ctx context.Context, req createUserRequest) (User, error) {
+	hash, err := hashPassword(req.Password)
+	if err != nil {
+		return User{}, err
+	}
+
+	u := User{
+		FirstName:    req.FirstName,
+		LastName:     req.LastName,
+		Username:     req.Username,
+		PasswordHash: hash,
+		Role:         req.Role,
+	}
+
+	return s.repo.insert(ctx, u)
+}
+
 func hashPassword(password string) (string, error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {

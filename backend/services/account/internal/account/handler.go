@@ -38,6 +38,7 @@ func NewHandler(auth *AuthService, tokens *TokenService, users *UserService) *Ha
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/login", h.login)
 	mux.HandleFunc("GET /api/users", h.requireAdmin(h.listUsers))
+	mux.HandleFunc("POST /api/users", h.requireAdmin(h.createUser))
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
@@ -83,6 +84,33 @@ func (h *Handler) listUsers(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, users)
+}
+
+func (h *Handler) createUser(w http.ResponseWriter, r *http.Request) {
+	var req createUserRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	if verr := req.validate(); verr != nil {
+		writeFieldError(w, http.StatusBadRequest, verr)
+		return
+	}
+
+	user, err := h.users.createUser(r.Context(), req)
+	if errors.Is(err, errUsernameTaken) {
+		writeFieldError(w, http.StatusConflict,
+			&validationError{Field: "username", Code: "username_taken"})
+		return
+	}
+	if err != nil {
+		log.Printf("create user: %v", err)
+		writeError(w, http.StatusInternalServerError, "failed to create user")
+		return
+	}
+
+	writeJSON(w, http.StatusCreated, user)
 }
 
 func writeJSON(w http.ResponseWriter, status int, data any) {
