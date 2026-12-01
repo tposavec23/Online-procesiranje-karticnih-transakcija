@@ -51,3 +51,11 @@ func NewUserService(repo *UserRepository) *UserService {
 func (s *UserService) listUsers(ctx context.Context) ([]User, error) {
 	return s.repo.findAll(ctx)
 }
+
+func hashPassword(password string) (string, error) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return "", fmt.Errorf("hash password: %w", err)
+	}
+	return string(hash), nil
+}
