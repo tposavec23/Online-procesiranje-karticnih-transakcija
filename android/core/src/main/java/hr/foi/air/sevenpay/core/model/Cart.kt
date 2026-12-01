@@ -4,7 +4,7 @@ data class CartItem(
     val articleId: Int,
     val code: String,
     val name: String,
-    val quatity: Int,
+    val quantity: Int,
     val unitPrice: Long,
     val totalPrice: Long
 )

@@ -1,4 +1,4 @@
-package hr.foi.air.sevenpay.ui.cart
+package hr.foi.air.sevenpay.ui.catalogue.cart
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -11,9 +11,13 @@ import hr.foi.air.sevenpay.core.data.CartRepository
 import hr.foi.air.sevenpay.core.exception.ArticleNotFoundException
 import hr.foi.air.sevenpay.core.exception.OutOfStockException
 import hr.foi.air.sevenpay.core.model.Article
+import hr.foi.air.sevenpay.ui.catalogue.cart.CartUiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
@@ -21,11 +25,30 @@ class CartViewModel(
     private val cartRepository: CartRepository
 ) : ViewModel() {
 
+    private val _state = MutableStateFlow<CartUiState>(CartUiState.Loading)
+    val state: StateFlow<CartUiState> = _state.asStateFlow()
 
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = _messages.receiveAsFlow()
 
     private var isAdding = false
+
+    init {
+        loadCart()
+    }
+
+    fun loadCart() {
+        viewModelScope.launch {
+            _state.value = CartUiState.Loading
+            _state.value = try {
+                CartUiState.Success(cartRepository.getCart())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                CartUiState.Error("Dohvat košarice nije uspio. Provjerite vezu i pokušajte ponovno.")
+            }
+        }
+    }
 
     fun addToCart(article: Article, quantity: Int) {
         if (isAdding) return
@@ -33,7 +56,9 @@ class CartViewModel(
 
         viewModelScope.launch {
             val message = try {
-                cartRepository.addToCart( article.id, quantity)
+                // The server returns the updated cart, so the cart screen is refreshed without another request.
+                val cart = cartRepository.addToCart(article.id, quantity)
+                _state.value = CartUiState.Success(cart)
                 if (quantity > 1) {
                     "Dodano u košaricu: ${article.name} × $quantity"
                 } else {

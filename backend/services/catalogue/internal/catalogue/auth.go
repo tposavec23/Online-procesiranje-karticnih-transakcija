@@ -64,7 +64,7 @@ func (a *Authenticator) Require(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func userIDFromContext(ctx context.Context) int {
-	id, _ := ctx.Value(userIDKey{}).(int)
-	return id
+func userIDFromContext(ctx context.Context) (int, bool) {
+	id, ok := ctx.Value(userIDKey{}).(int)
+	return id, ok
 }
