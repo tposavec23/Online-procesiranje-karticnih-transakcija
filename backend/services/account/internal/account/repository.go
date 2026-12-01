@@ -6,10 +6,20 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var errUserNotFound = errors.New("user not found")
+var errUsernameTaken = errors.New("username already taken")
+
+// PostgreSQL error code for a UNIQUE constraint violation.
+const uniqueViolationCode = "23505"
+
+func isUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == uniqueViolationCode
+}
 
 type UserRepository struct {
 	db *pgxpool.Pool
