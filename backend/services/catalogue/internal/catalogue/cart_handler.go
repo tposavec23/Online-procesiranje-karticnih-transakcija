@@ -28,7 +28,11 @@ type addItemRequest struct {
 }
 
 func (h *CartHandler) getCart(w http.ResponseWriter, r *http.Request) {
-	userID := userIDFromContext(r.Context())
+	userID, ok := userIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "missing or invalid token", http.StatusUnauthorized)
+		return
+	}
 
 	cart, err := h.service.fetchCart(r.Context(), userID)
 	if err != nil {
@@ -40,7 +44,11 @@ func (h *CartHandler) getCart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CartHandler) addItem(w http.ResponseWriter, r *http.Request) {
-	userID := userIDFromContext(r.Context())
+	userID, ok := userIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "missing or invalid token", http.StatusUnauthorized)
+		return
+	}
 
 	var req addItemRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ArticleID < 1 {
