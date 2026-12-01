@@ -28,8 +28,8 @@ import hr.foi.air.sevenpay.navigation.BottomNavigationBar
 import hr.foi.air.sevenpay.navigation.MerchantTab
 import hr.foi.air.sevenpay.ui.admin.users.UserListScreen
 import hr.foi.air.sevenpay.ui.admin.users.UserListViewModel
-import hr.foi.air.sevenpay.ui.cart.CartScreen
-import hr.foi.air.sevenpay.ui.cart.CartViewModel
+import hr.foi.air.sevenpay.ui.catalogue.cart.CartScreen
+import hr.foi.air.sevenpay.ui.catalogue.cart.CartViewModel
 import hr.foi.air.sevenpay.ui.catalogue.detail.ArticleDetailRoute
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueScreen
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueViewModel
