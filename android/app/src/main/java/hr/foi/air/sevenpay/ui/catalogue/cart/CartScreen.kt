@@ -45,6 +45,7 @@ import hr.foi.air.sevenpay.ui.theme.LightRose
 import hr.foi.air.sevenpay.ui.theme.Raspberry
 import hr.foi.air.sevenpay.ui.theme.SecondaryText
 import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
+import hr.foi.air.sevenpay.ui.catalogue.formatPrice
 
 @Composable
 fun CartScreen(
@@ -136,6 +137,11 @@ private fun CartItemCard(item: CartItem, onRemove: () -> Unit) {
                     text = item.name,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${formatPrice(item.unitPrice)} / kom",
+                    fontSize = 13.sp,
+                    color = SecondaryText
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
