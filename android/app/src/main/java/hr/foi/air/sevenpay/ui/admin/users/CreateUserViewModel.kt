@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import hr.foi.air.sevenpay.SevenPayApplication
 import hr.foi.air.sevenpay.core.data.AccountRepository
+import hr.foi.air.sevenpay.core.exception.CreateUserException
 import hr.foi.air.sevenpay.core.model.Role
 import hr.foi.air.sevenpay.core.network.CreateUserRequest
 import kotlinx.coroutines.CancellationException
@@ -24,11 +25,16 @@ class CreateUserViewModel(
     private val _state = MutableStateFlow(CreateUserUiState())
     val state: StateFlow<CreateUserUiState> = _state.asStateFlow()
 
-    fun onFirstNameChange(value: String) = _state.update { it.copy(firstName = value) }
-    fun onLastNameChange(value: String) = _state.update { it.copy(lastName = value) }
-    fun onUsernameChange(value: String) = _state.update { it.copy(username = value) }
-    fun onPasswordChange(value: String) = _state.update { it.copy(password = value) }
-    fun onRoleChange(value: Role) = _state.update { it.copy(role = value) }
+    fun onFirstNameChange(value: String) =
+        _state.update { it.copy(firstName = value, fieldErrors = it.fieldErrors - "firstName") }
+    fun onLastNameChange(value: String) =
+        _state.update { it.copy(lastName = value, fieldErrors = it.fieldErrors - "lastName") }
+    fun onUsernameChange(value: String) =
+        _state.update { it.copy(username = value, fieldErrors = it.fieldErrors - "username") }
+    fun onPasswordChange(value: String) =
+        _state.update { it.copy(password = value, fieldErrors = it.fieldErrors - "password") }
+    fun onRoleChange(value: Role) =
+        _state.update { it.copy(role = value, fieldErrors = it.fieldErrors - "role") }
 
     fun reset() {
         _state.value = CreateUserUiState()
@@ -39,7 +45,7 @@ class CreateUserViewModel(
         if (current.isSubmitting) return
 
         viewModelScope.launch {
-            _state.update { it.copy(isSubmitting = true) }
+            _state.update { it.copy(isSubmitting = true, fieldErrors = emptyMap(), generalError = null) }
             try {
                 accountRepository.createUser(
                     CreateUserRequest(
@@ -53,8 +59,18 @@ class CreateUserViewModel(
                 _state.update { it.copy(isSubmitting = false, isCreated = true) }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: CreateUserException) {
+                val field = e.field
+                val message = CreateUserErrorMessages.forField(field, e.code)
+                _state.update {
+                    if (field != null) {
+                        it.copy(isSubmitting = false, fieldErrors = mapOf(field to message))
+                    } else {
+                        it.copy(isSubmitting = false, generalError = message)
+                    }
+                }
             } catch (e: Exception) {
-                _state.update { it.copy(isSubmitting = false) }
+                _state.update { it.copy(isSubmitting = false, generalError = CreateUserErrorMessages.GENERAL) }
             }
         }
     }

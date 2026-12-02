@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -40,6 +41,7 @@ import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.ui.account.AccountScreen
 import hr.foi.air.sevenpay.ui.admin.users.CreateUserScreen
 import hr.foi.air.sevenpay.ui.admin.users.CreateUserViewModel
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -166,8 +168,12 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
     }
     var showCreateUser by rememberSaveable { mutableStateOf(false) }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             AdminBottomNavigationBar(
                 selectedTab = selectedTab,
@@ -194,6 +200,9 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                             if (createState.isCreated) {
                                 showCreateUser = false
                                 userListViewModel.loadUsers()
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Korisnički račun je kreiran.")
+                                }
                             }
                         }
 

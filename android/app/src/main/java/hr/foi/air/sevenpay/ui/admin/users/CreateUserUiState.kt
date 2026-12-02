@@ -9,5 +9,7 @@ data class CreateUserUiState(
     val password: String = "",
     val role: Role = Role.MERCHANT,
     val isSubmitting: Boolean = false,
-    val isCreated: Boolean = false
+    val isCreated: Boolean = false,
+    val fieldErrors: Map<String, String> = emptyMap(),
+    val generalError: String? = null
 )

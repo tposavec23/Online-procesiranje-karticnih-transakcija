@@ -37,11 +37,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hr.foi.air.sevenpay.core.model.Role
 import hr.foi.air.sevenpay.ui.theme.Border
+import hr.foi.air.sevenpay.ui.theme.DeactivatedRed
 import hr.foi.air.sevenpay.ui.theme.PrimaryText
 import hr.foi.air.sevenpay.ui.theme.Raspberry
 import hr.foi.air.sevenpay.ui.theme.SecondaryText
@@ -72,7 +74,7 @@ fun CreateUserScreen(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(SegmentBackground, RoundedCornerShape(14.dp))
+                        .background(SegmentBackground)
                         .border(1.dp, Border, RoundedCornerShape(14.dp))
                         .clickable(onClick = onBack),
                     contentAlignment = Alignment.Center
@@ -95,6 +97,7 @@ fun CreateUserScreen(
                     value = state.firstName,
                     onValueChange = onFirstNameChange,
                     enabled = !state.isSubmitting,
+                    errorMessage = state.fieldErrors["firstName"],
                     modifier = Modifier.weight(1f)
                 )
                 FormField(
@@ -102,6 +105,7 @@ fun CreateUserScreen(
                     value = state.lastName,
                     onValueChange = onLastNameChange,
                     enabled = !state.isSubmitting,
+                    errorMessage = state.fieldErrors["lastName"],
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -110,7 +114,8 @@ fun CreateUserScreen(
                 label = "Korisničko ime",
                 value = state.username,
                 onValueChange = onUsernameChange,
-                enabled = !state.isSubmitting
+                enabled = !state.isSubmitting,
+                errorMessage = state.fieldErrors["username"]
             )
             Spacer(Modifier.height(16.dp))
             FormField(
@@ -118,14 +123,17 @@ fun CreateUserScreen(
                 value = state.password,
                 onValueChange = onPasswordChange,
                 enabled = !state.isSubmitting,
+                errorMessage = state.fieldErrors["password"],
                 isPassword = true
             )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Najmanje 8 znakova. Korisnik je može promijeniti nakon prijave.",
-                fontSize = 12.sp,
-                color = SecondaryText
-            )
+            if (state.fieldErrors["password"] == null) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Najmanje 8 znakova. Korisnik je može promijeniti nakon prijave.",
+                    fontSize = 12.sp,
+                    color = SecondaryText
+                )
+            }
             Spacer(Modifier.height(16.dp))
 
             Text("Uloga", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PrimaryText)
@@ -143,6 +151,17 @@ fun CreateUserScreen(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            state.generalError?.let {
+                Text(
+                    text = it,
+                    color = DeactivatedRed,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                )
+            }
             Button(
                 onClick = onSubmit,
                 enabled = !state.isSubmitting,
@@ -189,6 +208,7 @@ private fun FormField(
     value: String,
     onValueChange: (String) -> Unit,
     enabled: Boolean,
+    errorMessage: String?,
     modifier: Modifier = Modifier,
     isPassword: Boolean = false
 ) {
@@ -200,6 +220,8 @@ private fun FormField(
             onValueChange = onValueChange,
             enabled = enabled,
             singleLine = true,
+            isError = errorMessage != null,
+            supportingText = errorMessage?.let { { Text(it) } },
             visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (isPassword) KeyboardType.Password else KeyboardType.Text
@@ -209,8 +231,11 @@ private fun FormField(
                 focusedContainerColor = Color.White,
                 unfocusedContainerColor = Color.White,
                 disabledContainerColor = Color.White,
+                errorContainerColor = Color.White,
                 unfocusedBorderColor = Border,
-                focusedBorderColor = Raspberry
+                focusedBorderColor = Raspberry,
+                errorBorderColor = DeactivatedRed,
+                errorSupportingTextColor = DeactivatedRed
             ),
             modifier = Modifier.fillMaxWidth()
         )
@@ -281,6 +306,29 @@ private fun CreateUserScreenPreview() {
                 lastName = "Novak",
                 username = "pnovak",
                 password = "lozinka123"
+            ),
+            onFirstNameChange = {},
+            onLastNameChange = {},
+            onUsernameChange = {},
+            onPasswordChange = {},
+            onRoleChange = {},
+            onSubmit = {},
+            onBack = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFFF8F2, heightDp = 800)
+@Composable
+private fun CreateUserScreenErrorPreview() {
+    SevenPayTheme {
+        CreateUserScreen(
+            state = CreateUserUiState(
+                firstName = "Petra",
+                lastName = "Novak",
+                username = "akovac",
+                password = "lozinka123",
+                fieldErrors = mapOf("username" to "Korisničko ime je već zauzeto.")
             ),
             onFirstNameChange = {},
             onLastNameChange = {},
