@@ -227,3 +227,23 @@ private fun CartScreenErrorPreview() {
         )
     }
 }
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CartScreenPriceFormatPreview() {
+    SevenPayTheme {
+        CartScreen(
+            CartUiState.Success(
+                Cart(
+                    items = listOf(
+                        CartItem(1, "S-010", "Mala stavka", 1, 5, 5),
+                        CartItem(2, "S-011", "Cijeli iznos", 3, 1000, 3000),
+                        CartItem(3, "S-012", "Desetice centi", 2, 99, 198)
+                    ),
+                    totalPrice = 3203
+                )
+            ),
+            onRetry = {}
+        )
+    }
+}
