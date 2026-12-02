@@ -121,47 +121,56 @@ private fun CartItemCard(item: CartItem, onRemove: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = BorderStroke(1.dp, Border)
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = item.code,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = SecondaryText
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = item.name,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "${formatPrice(item.unitPrice)} / kom",
-                    fontSize = 13.sp,
-                    color = SecondaryText
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Količina: ${item.quantity}",
-                    fontSize = 14.sp,
-                    color = SecondaryText
-                )
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = item.code,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SecondaryText
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = item.name,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${formatPrice(item.unitPrice)} / kom",
+                        fontSize = 13.sp,
+                        color = SecondaryText
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Količina: ${item.quantity}",
+                        fontSize = 14.sp,
+                        color = SecondaryText
+                    )
+                }
+                IconButton(
+                    onClick = onRemove,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(LightRose, RoundedCornerShape(12.dp))
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = "Ukloni ${item.name} iz košarice",
+                        tint = DeactivatedRed
+                    )
+                }
             }
-            IconButton(
-                onClick = onRemove,
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(LightRose, RoundedCornerShape(12.dp))
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Delete,
-                    contentDescription = "Ukloni ${item.name} iz košarice",
-                    tint = DeactivatedRed
-                )
-            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Text(
+                text = formatPrice(item.totalPrice),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
