@@ -1,6 +1,7 @@
 package hr.foi.air.sevenpay.core.data
 
 import hr.foi.air.sevenpay.core.exception.ArticleNotFoundException
+import hr.foi.air.sevenpay.core.exception.ArticleNotInCartException
 import hr.foi.air.sevenpay.core.exception.OutOfStockException
 import hr.foi.air.sevenpay.core.model.Cart
 import hr.foi.air.sevenpay.core.network.AddToCartRequest
@@ -10,6 +11,7 @@ import retrofit2.HttpException
 interface CartRepository {
     suspend fun addToCart(articleId: Int, quantity: Int): Cart
     suspend fun getCart(): Cart
+    suspend fun removeFromCart(articleId : Int): Cart
 }
 
 class NetworkCartRepository(
@@ -28,4 +30,13 @@ class NetworkCartRepository(
         }
     }
     override suspend fun getCart(): Cart = api.getCart()
+
+    override suspend fun removeFromCart(articleId: Int): Cart {
+        try {
+            return api.removeItem(articleId)
+        } catch (e: HttpException) {
+            if (e.code() == 404) throw ArticleNotInCartException()
+            throw e
+        }
+    }
 }

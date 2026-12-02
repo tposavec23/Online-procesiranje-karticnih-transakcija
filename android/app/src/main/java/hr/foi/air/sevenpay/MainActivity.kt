@@ -38,6 +38,7 @@ import hr.foi.air.sevenpay.ui.login.LoginViewModel
 import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
 import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.ui.account.AccountScreen
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,7 +87,9 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
 
     LaunchedEffect(cartViewModel) {
         cartViewModel.messages.collect { message ->
-            snackbarHostState.showSnackbar(message)
+            withTimeoutOrNull(2000L) {
+                snackbarHostState.showSnackbar(message)
+            }
         }
     }
 
@@ -147,7 +150,8 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
 
                     CartScreen(
                         state = cartState,
-                        onRetry = cartViewModel::loadCart
+                        onRetry = cartViewModel::loadCart,
+                        onRemoveItem = cartViewModel::removeFromCart
                     )
                 }
                 MerchantTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)

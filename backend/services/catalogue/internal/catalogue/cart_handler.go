@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 )
 
 // CartHandler translates HTTP requests into cart service calls.
@@ -20,6 +21,7 @@ func NewCartHandler(service *CartService, auth *Authenticator) *CartHandler {
 func (h *CartHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/cart", h.auth.Require(h.getCart))
 	mux.HandleFunc("POST /api/cart/items", h.auth.Require(h.addItem))
+	mux.HandleFunc("DELETE /api/cart/items/{articleId}", h.auth.Require(h.removeItem))
 }
 
 type addItemRequest struct {
@@ -72,6 +74,31 @@ func (h *CartHandler) addItem(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		log.Printf("add item to cart: %v", err)
 		http.Error(w, "failed to add item to cart", http.StatusInternalServerError)
+	default:
+		writeJSON(w, cart)
+	}
+}
+
+func (h *CartHandler) removeItem(w http.ResponseWriter, r *http.Request) {
+	userID, ok := userIDFromContext(r.Context())
+	if !ok {
+		http.Error(w, "missing or invalid token", http.StatusUnauthorized)
+		return
+	}
+
+	articleID, err := strconv.Atoi(r.PathValue("articleId"))
+	if err != nil || articleID < 1 {
+		http.Error(w, "invalid article id", http.StatusBadRequest)
+		return
+	}
+
+	cart, err := h.service.removeItem(r.Context(), userID, articleID)
+	switch {
+	case errors.Is(err, errCartItemNotFound):
+		http.Error(w, "item is not in the cart", http.StatusNotFound)
+	case err != nil:
+		log.Printf("remove item from cart: %v", err)
+		http.Error(w, "failed to remove item from cart", http.StatusInternalServerError)
 	default:
 		writeJSON(w, cart)
 	}
