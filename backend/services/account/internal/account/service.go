@@ -16,6 +16,14 @@ type AuthService struct {
 	repo *UserRepository
 }
 
+type CreateUserInput struct {
+	FirstName string
+	LastName  string
+	Username  string
+	Password  string
+	Role      Role
+}
+
 func NewAuthService(repo *UserRepository) *AuthService {
 	return &AuthService{repo: repo}
 }
@@ -50,4 +58,29 @@ func NewUserService(repo *UserRepository) *UserService {
 
 func (s *UserService) listUsers(ctx context.Context) ([]User, error) {
 	return s.repo.findAll(ctx)
+}
+
+func (s *UserService) createUser(ctx context.Context, in CreateUserInput) (User, error) {
+	hash, err := hashPassword(in.Password)
+	if err != nil {
+		return User{}, err
+	}
+
+	u := User{
+		FirstName:    in.FirstName,
+		LastName:     in.LastName,
+		Username:     in.Username,
+		PasswordHash: hash,
+		Role:         in.Role,
+	}
+
+	return s.repo.insert(ctx, u)
+}
+
+func hashPassword(password string) (string, error) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return "", fmt.Errorf("hash password: %w", err)
+	}
+	return string(hash), nil
 }

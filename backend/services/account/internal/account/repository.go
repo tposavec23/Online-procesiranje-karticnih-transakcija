@@ -6,10 +6,20 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var errUserNotFound = errors.New("user not found")
+var errUsernameTaken = errors.New("username already taken")
+
+// PostgreSQL error code for a UNIQUE constraint violation.
+const uniqueViolationCode = "23505"
+
+func isUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == uniqueViolationCode
+}
 
 type UserRepository struct {
 	db *pgxpool.Pool
@@ -58,4 +68,21 @@ func (r *UserRepository) findAll(ctx context.Context) ([]User, error) {
 		return nil, fmt.Errorf("iterate users: %w", err)
 	}
 	return users, nil
+}
+
+func (r *UserRepository) insert(ctx context.Context, u User) (User, error) {
+	err := r.db.QueryRow(ctx, `
+		INSERT INTO account.users (first_name, last_name, username, password_hash, role)
+		VALUES ($1, $2, $3, $4, $5)
+		RETURNING user_id, active`,
+		u.FirstName, u.LastName, u.Username, u.PasswordHash, string(u.Role)).
+		Scan(&u.ID, &u.Active)
+
+	if isUniqueViolation(err) {
+		return User{}, errUsernameTaken
+	}
+	if err != nil {
+		return User{}, fmt.Errorf("insert user: %w", err)
+	}
+	return u, nil
 }
