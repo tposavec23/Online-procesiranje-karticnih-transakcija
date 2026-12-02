@@ -2,8 +2,10 @@ package hr.foi.air.sevenpay.core.network
 
 import hr.foi.air.sevenpay.core.model.Cart
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Path
 
 data class AddToCartRequest(
     val articleId: Int,
@@ -17,4 +19,7 @@ interface CartApi {
 
     @GET("api/cart")
     suspend fun getCart(): Cart
+
+    @DELETE("api/cart/items/{articleId}")
+    suspend fun removeItem(@Path("articleId") articleId: Int): Cart
 }

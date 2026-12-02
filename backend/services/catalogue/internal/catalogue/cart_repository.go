@@ -12,6 +12,7 @@ import (
 var (
 	errArticleUnavailable = errors.New("article is not available")
 	errStockExceeded      = errors.New("requested quantity exceeds available stock")
+	errCartItemNotFound   = errors.New("item is not in the cart")
 )
 
 // CartRepository reads and writes carts in PostgreSQL.
@@ -116,4 +117,28 @@ func (r *CartRepository) fetchByUser(ctx context.Context, userID int) (Cart, err
 	}
 
 	return cart, nil
+}
+
+// removeItem removes one article from the user's cart. The user id is part of
+// the query, so a user can only remove items from their own cart.
+func (r *CartRepository) removeItem(ctx context.Context, userID, articleID int) error {
+	result, err := r.db.Exec(ctx, `
+		WITH removed AS (
+			DELETE FROM catalogue.cart_item AS ci
+			USING catalogue.cart AS c
+			WHERE ci.cart_id = c.cart_id
+			  AND c.user_id = $1
+			  AND ci.article_id = $2
+			RETURNING ci.cart_id
+		)
+		UPDATE catalogue.cart
+		SET updated_at = CURRENT_TIMESTAMP
+		WHERE cart_id IN (SELECT cart_id FROM removed)`, userID, articleID)
+	if err != nil {
+		return fmt.Errorf("delete cart item: %w", err)
+	}
+	if result.RowsAffected() == 0 {
+		return errCartItemNotFound
+	}
+	return nil
 }

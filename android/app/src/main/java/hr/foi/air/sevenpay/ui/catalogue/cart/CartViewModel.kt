@@ -9,9 +9,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import hr.foi.air.sevenpay.SevenPayApplication
 import hr.foi.air.sevenpay.core.data.CartRepository
 import hr.foi.air.sevenpay.core.exception.ArticleNotFoundException
+import hr.foi.air.sevenpay.core.exception.ArticleNotInCartException
 import hr.foi.air.sevenpay.core.exception.OutOfStockException
 import hr.foi.air.sevenpay.core.model.Article
-import hr.foi.air.sevenpay.ui.catalogue.cart.CartUiState
+import hr.foi.air.sevenpay.core.model.CartItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +33,7 @@ class CartViewModel(
     val messages: Flow<String> = _messages.receiveAsFlow()
 
     private var isAdding = false
+    private var isRemoving = false
 
     init {
         loadCart()
@@ -74,6 +76,31 @@ class CartViewModel(
                 "Dodavanje u košaricu nije uspjelo. Provjerite vezu i pokušajte ponovno."
             } finally {
                 isAdding = false
+            }
+            _messages.send(message)
+        }
+    }
+
+    fun removeFromCart(item: CartItem) {
+        if (isRemoving) return
+        isRemoving = true
+
+        viewModelScope.launch {
+            val message = try {
+                // The server returns the updated cart with the new total price.
+                val cart = cartRepository.removeFromCart(item.articleId)
+                _state.value = CartUiState.Success(cart)
+                "Uklonjeno iz košarice: ${item.name}"
+            } catch (e: ArticleNotInCartException) {
+                // The item is already gone on the server, so show the real cart.
+                loadCart()
+                "Artikl više nije u košarici."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "Uklanjanje artikla nije uspjelo. Provjerite vezu i pokušajte ponovno."
+            } finally {
+                isRemoving = false
             }
             _messages.send(message)
         }

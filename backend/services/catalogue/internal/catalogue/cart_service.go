@@ -41,3 +41,11 @@ func (s *CartService) fetchCart(ctx context.Context, userID int) (Cart, error) {
 	}
 	return cart, nil
 }
+
+// removeItem removes an article from the user's cart and returns the updated cart.
+func (s *CartService) removeItem(ctx context.Context, userID, articleID int) (Cart, error) {
+	if err := s.repo.removeItem(ctx, userID, articleID); err != nil {
+		return Cart{}, fmt.Errorf("remove item from cart: %w", err)
+	}
+	return s.fetchCart(ctx, userID)
+}
