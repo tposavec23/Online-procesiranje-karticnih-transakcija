@@ -1,0 +1,167 @@
+// Package h2hclient sends authorization requests to Bank 1 over its H2H (ISO 8583) protocol.
+package h2hclient
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/moov-io/iso8583-connection"
+
+	"sevenpay/backend/libs/h2h"
+	"sevenpay/backend/services/bank-communication/internal/bank"
+)
+
+const (
+	connectTimeout   = time.Second
+	reconnectWait    = 500 * time.Millisecond
+	maxReconnectWait = 5 * time.Second
+)
+
+// Client sends sales to the bank over a pool of one persistent connection. It is safe for
+// concurrent use.
+type Client struct {
+	pool     *connection.Pool
+	tid      string
+	mid      string
+	location *time.Location
+	trace    *trace
+	logger   *slog.Logger
+}
+
+// New returns a client for the bank at addr, or an error if tid or mid does not have the format of
+// the specification. It succeeds even when the bank is down, because the connection is retried in
+// the background. The caller stops the client with Close.
+func New(addr, tid, mid string, location *time.Location, logger *slog.Logger) (*Client, error) {
+	if !isAlphanumeric(tid, 8) {
+		return nil, errors.New("h2hclient: invalid terminal id (DE41): want 8 characters of 0-9 A-Z a-z _")
+	}
+	if !isAlphanumeric(mid, 15) {
+		return nil, errors.New("h2hclient: invalid merchant id (DE42): want 15 characters of 0-9 A-Z a-z _")
+	}
+
+	factory := func(addr string) (*connection.Connection, error) {
+		return connection.New(addr, h2h.Spec, h2h.ReadLength, h2h.WriteLength,
+			connection.ConnectTimeout(connectTimeout),
+			connection.ErrorHandler(func(err error) {
+				logger.Warn("h2h connection", "error", err)
+			}),
+			connection.ConnectionEstablishedHandler(func(*connection.Connection) {
+				logger.Info("h2h connection established", "addr", addr)
+			}),
+			connection.WithConnectionClosedHandler(func(*connection.Connection) {
+				logger.Info("h2h connection closed", "addr", addr)
+			}),
+		)
+	}
+	pool, err := connection.NewPool(factory, []string{addr},
+		connection.PoolMinConnections(0),
+		connection.PoolReconnectWait(reconnectWait),
+		connection.PoolMaxReconnectWait(maxReconnectWait),
+		connection.PoolErrorHandler(func(err error) {
+			logger.Warn("h2h connection pool", "error", err)
+		}),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("create h2h connection pool: %w", err)
+	}
+
+	if err := pool.Connect(); err != nil {
+		return nil, fmt.Errorf("connect h2h connection pool: %w", err)
+	}
+
+	return &Client{
+		pool:     pool,
+		tid:      tid,
+		mid:      mid,
+		location: location,
+		trace:    newTrace(),
+		logger:   logger,
+	}, nil
+}
+
+// Authorize sends the request as a sale (1100) and returns the bank's approval (1110). It waits for
+// the response until the deadline of ctx. An invalid request returns an error wrapping
+// bank.ErrInvalidRequest; any other failure, including a payment that is not approved, is an error
+// too.
+func (c *Client) Authorize(ctx context.Context, req bank.Request) (bank.Response, error) {
+	now := time.Now().In(c.location)
+	sale := h2h.Sale{
+		PAN:      req.PAN,
+		Amount:   req.Amount,
+		STAN:     c.trace.nextSTAN(),
+		Time:     now.Format("150405"), // hhmmss
+		Date:     now.Format("0102"),   // MMDD
+		Expiry:   req.Expiry,
+		RRN:      newRRN(),
+		TID:      c.tid,
+		MID:      c.mid,
+		Currency: h2h.CurrencyEUR,
+		Products: toProducts(req.Items),
+	}
+	msg, err := sale.Message()
+	if err != nil {
+		return bank.Response{}, fmt.Errorf("%w: %w", bank.ErrInvalidRequest, err)
+	}
+
+	conn, err := c.pool.Get()
+	if err != nil {
+		return bank.Response{}, fmt.Errorf("get h2h connection: %w", err)
+	}
+	var sendOptions []connection.Option
+	if deadline, ok := ctx.Deadline(); ok {
+		sendOptions = append(sendOptions, connection.SendTimeout(time.Until(deadline)))
+	}
+	reply, err := conn.Send(msg, sendOptions...)
+	if err != nil {
+		return bank.Response{}, fmt.Errorf("send h2h sale %s: %w", sale.RRN, err)
+	}
+
+	resp, err := h2h.ParseSaleResponse(reply)
+	if err != nil {
+		return bank.Response{}, fmt.Errorf("read h2h sale response %s: %w", sale.RRN, err)
+	}
+	// moov pairs a response with its request by STAN; RRN, the reference of the sale, is checked here.
+	if resp.RRN != sale.RRN {
+		return bank.Response{}, fmt.Errorf("h2h sale response has rrn %s, want %s", resp.RRN, sale.RRN)
+	}
+	if resp.ResponseCode != h2h.CodeApproved {
+		return bank.Response{}, fmt.Errorf("h2h sale %s: unexpected response code %q", sale.RRN, resp.ResponseCode)
+	}
+	c.logger.Info("h2h sale approved", "sale", resp)
+
+	return bank.Response{ResponseCode: resp.ResponseCode, AuthCode: resp.AuthCode}, nil
+}
+
+// Close stops reconnecting and closes the connection, waiting for sales in progress. Errors while
+// closing go to the pool's error handler.
+func (c *Client) Close() error {
+	return c.pool.Close()
+}
+
+// isAlphanumeric reports whether s has exactly length characters of the specification's "an" type.
+func isAlphanumeric(s string, length int) bool {
+	if len(s) != length {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		isAllowed := c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c == '_'
+		if !isAllowed {
+			return false
+		}
+	}
+
+	return true
+}
+
+func toProducts(items []bank.Item) []h2h.Product {
+	products := make([]h2h.Product, 0, len(items))
+	for _, it := range items {
+		products = append(products, h2h.Product{Code: it.Code, UnitPrice: it.UnitPrice, Quantity: it.Quantity})
+	}
+
+	return products
+}
