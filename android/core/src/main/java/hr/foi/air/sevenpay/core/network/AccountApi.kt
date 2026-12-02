@@ -10,4 +10,7 @@ interface AccountApi {
     suspend fun login(@Body request: LoginRequest): LoginResponse
     @GET("api/users")
     suspend fun getUsers(): List<User>
+
+    @POST("api/users")
+    suspend fun createUser(@Body request: CreateUserRequest): User
 }

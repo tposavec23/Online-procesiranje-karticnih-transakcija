@@ -20,8 +20,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,7 +53,8 @@ import hr.foi.air.sevenpay.ui.theme.UnavailableText
 @Composable
 fun UserListScreen(
     state: UserListUiState,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onCreateUserClick: () -> Unit
 ) {
     when (state) {
         UserListUiState.Loading -> Box(
@@ -109,11 +112,35 @@ fun UserListScreen(
         ) {
             item {
                 Column(modifier = Modifier.padding(bottom = 8.dp)) {
-                    Text(
-                        text = "Korisnici",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Korisnici",
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = onCreateUserClick,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Raspberry,
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Novi korisnik", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = "Ukupno računa: ${state.users.size}",
                         fontSize = 14.sp,
@@ -243,7 +270,8 @@ private fun UserListScreenPreview() {
                     User(3, "Ivan", "Horvat", "ihorvat", Role.MERCHANT, false)
                 )
             ),
-            onRetry = {}
+            onRetry = {},
+            onCreateUserClick = {}
         )
     }
 }
@@ -252,6 +280,6 @@ private fun UserListScreenPreview() {
 @Composable
 private fun UserListScreenEmptyPreview() {
     SevenPayTheme {
-        UserListScreen(state = UserListUiState.Empty, onRetry = {})
+        UserListScreen(state = UserListUiState.Empty, onRetry = {}, onCreateUserClick = {})
     }
 }

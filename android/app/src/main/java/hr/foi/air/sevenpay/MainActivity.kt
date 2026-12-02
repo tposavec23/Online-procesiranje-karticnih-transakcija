@@ -38,6 +38,8 @@ import hr.foi.air.sevenpay.ui.login.LoginViewModel
 import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
 import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.ui.account.AccountScreen
+import hr.foi.air.sevenpay.ui.admin.users.CreateUserScreen
+import hr.foi.air.sevenpay.ui.admin.users.CreateUserViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -162,6 +164,7 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
     var selectedTab by rememberSaveable {
         mutableStateOf(AdminTab.USERS)
     }
+    var showCreateUser by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -180,12 +183,42 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
             when (selectedTab) {
                 AdminTab.USERS -> {
                     val userListViewModel: UserListViewModel = viewModel(factory = UserListViewModel.Factory)
-                    val state by userListViewModel.state.collectAsStateWithLifecycle()
+                    val createUserViewModel: CreateUserViewModel = viewModel(factory = CreateUserViewModel.Factory)
 
-                    UserListScreen(
-                        state = state,
-                        onRetry = userListViewModel::loadUsers
-                    )
+                    if (showCreateUser) {
+                        val createState by createUserViewModel.state.collectAsStateWithLifecycle()
+
+                        BackHandler { showCreateUser = false }
+
+                        LaunchedEffect(createState.isCreated) {
+                            if (createState.isCreated) {
+                                showCreateUser = false
+                                userListViewModel.loadUsers()
+                            }
+                        }
+
+                        CreateUserScreen(
+                            state = createState,
+                            onFirstNameChange = createUserViewModel::onFirstNameChange,
+                            onLastNameChange = createUserViewModel::onLastNameChange,
+                            onUsernameChange = createUserViewModel::onUsernameChange,
+                            onPasswordChange = createUserViewModel::onPasswordChange,
+                            onRoleChange = createUserViewModel::onRoleChange,
+                            onSubmit = createUserViewModel::submit,
+                            onBack = { showCreateUser = false }
+                        )
+                    } else {
+                        val state by userListViewModel.state.collectAsStateWithLifecycle()
+
+                        UserListScreen(
+                            state = state,
+                            onRetry = userListViewModel::loadUsers,
+                            onCreateUserClick = {
+                                createUserViewModel.reset()
+                                showCreateUser = true
+                            }
+                        )
+                    }
                 }
                 AdminTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)
                 AdminTab.ARTICLES, AdminTab.CATEGORIES -> Text(selectedTab.title)
