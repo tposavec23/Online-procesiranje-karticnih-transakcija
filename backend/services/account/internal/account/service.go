@@ -16,6 +16,14 @@ type AuthService struct {
 	repo *UserRepository
 }
 
+type CreateUserInput struct {
+	FirstName string
+	LastName  string
+	Username  string
+	Password  string
+	Role      Role
+}
+
 func NewAuthService(repo *UserRepository) *AuthService {
 	return &AuthService{repo: repo}
 }
@@ -52,18 +60,18 @@ func (s *UserService) listUsers(ctx context.Context) ([]User, error) {
 	return s.repo.findAll(ctx)
 }
 
-func (s *UserService) createUser(ctx context.Context, req createUserRequest) (User, error) {
-	hash, err := hashPassword(req.Password)
+func (s *UserService) createUser(ctx context.Context, in CreateUserInput) (User, error) {
+	hash, err := hashPassword(in.Password)
 	if err != nil {
 		return User{}, err
 	}
 
 	u := User{
-		FirstName:    req.FirstName,
-		LastName:     req.LastName,
-		Username:     req.Username,
+		FirstName:    in.FirstName,
+		LastName:     in.LastName,
+		Username:     in.Username,
 		PasswordHash: hash,
-		Role:         req.Role,
+		Role:         in.Role,
 	}
 
 	return s.repo.insert(ctx, u)

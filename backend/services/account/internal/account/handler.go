@@ -98,7 +98,14 @@ func (h *Handler) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := h.users.createUser(r.Context(), req)
+	user, err := h.users.createUser(r.Context(), CreateUserInput{
+		FirstName: req.FirstName,
+		LastName:  req.LastName,
+		Username:  req.Username,
+		Password:  req.Password,
+		Role:      req.Role,
+	})
+
 	if errors.Is(err, errUsernameTaken) {
 		writeFieldError(w, http.StatusConflict,
 			&validationError{Field: "username", Code: "username_taken"})
