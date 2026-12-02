@@ -1,8 +1,12 @@
 package hr.foi.air.sevenpay.core.data
 
+import com.google.gson.Gson
+import hr.foi.air.sevenpay.core.exception.CreateUserException
 import hr.foi.air.sevenpay.core.exception.InvalidCredentialsException
 import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.core.network.AccountApi
+import hr.foi.air.sevenpay.core.network.ApiFieldError
+import hr.foi.air.sevenpay.core.network.CreateUserRequest
 import hr.foi.air.sevenpay.core.network.LoginRequest
 import hr.foi.air.sevenpay.core.network.SessionManager
 import retrofit2.HttpException
@@ -10,6 +14,7 @@ import retrofit2.HttpException
 interface AccountRepository {
     suspend fun login(username: String, password: String): User
     suspend fun getUsers(): List<User>
+    suspend fun createUser(request: CreateUserRequest): User
 }
 
 class NetworkAccountRepository(
@@ -27,5 +32,21 @@ class NetworkAccountRepository(
             throw e
         }
     }
+
     override suspend fun getUsers(): List<User> = api.getUsers()
+
+    override suspend fun createUser(request: CreateUserRequest): User {
+        try {
+            return api.createUser(request)
+        } catch (e: HttpException) {
+            if (e.code() == 400 || e.code() == 409) {
+                val body = e.response()?.errorBody()?.string()
+                val apiError = body?.let {
+                    runCatching { Gson().fromJson(it, ApiFieldError::class.java) }.getOrNull()
+                }
+                throw CreateUserException(apiError?.field, apiError?.error ?: "unknown")
+            }
+            throw e
+        }
+    }
 }
