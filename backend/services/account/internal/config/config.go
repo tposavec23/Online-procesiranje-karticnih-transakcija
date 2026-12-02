@@ -12,8 +12,6 @@ type Config struct {
 	JWTSecret   string
 }
 
-const minJWTSecretLength = 32
-
 func Load() (Config, error) {
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -28,9 +26,6 @@ func Load() (Config, error) {
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if jwtSecret == "" {
 		return Config{}, fmt.Errorf("JWT_SECRET is not set")
-	}
-	if len(jwtSecret) < minJWTSecretLength {
-		return Config{}, fmt.Errorf("JWT_SECRET must be at least %d bytes long (got %d)", minJWTSecretLength, len(jwtSecret))
 	}
 
 	return Config{
