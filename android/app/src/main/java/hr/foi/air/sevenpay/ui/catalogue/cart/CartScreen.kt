@@ -45,6 +45,7 @@ import hr.foi.air.sevenpay.ui.theme.LightRose
 import hr.foi.air.sevenpay.ui.theme.Raspberry
 import hr.foi.air.sevenpay.ui.theme.SecondaryText
 import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
+import hr.foi.air.sevenpay.ui.catalogue.formatPrice
 
 @Composable
 fun CartScreen(
@@ -120,42 +121,56 @@ private fun CartItemCard(item: CartItem, onRemove: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = BorderStroke(1.dp, Border)
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = item.code,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = SecondaryText
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = item.name,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Količina: ${item.quantity}",
-                    fontSize = 14.sp,
-                    color = SecondaryText
-                )
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = item.code,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SecondaryText
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = item.name,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${formatPrice(item.unitPrice)} / kom",
+                        fontSize = 13.sp,
+                        color = SecondaryText
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Količina: ${item.quantity}",
+                        fontSize = 14.sp,
+                        color = SecondaryText
+                    )
+                }
+                IconButton(
+                    onClick = onRemove,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(LightRose, RoundedCornerShape(12.dp))
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = "Ukloni ${item.name} iz košarice",
+                        tint = DeactivatedRed
+                    )
+                }
             }
-            IconButton(
-                onClick = onRemove,
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(LightRose, RoundedCornerShape(12.dp))
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Delete,
-                    contentDescription = "Ukloni ${item.name} iz košarice",
-                    tint = DeactivatedRed
-                )
-            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Text(
+                text = formatPrice(item.totalPrice),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -208,6 +223,26 @@ private fun CartScreenErrorPreview() {
     SevenPayTheme {
         CartScreen(
             CartUiState.Error("Dohvat košarice nije uspio. Provjerite vezu i pokušajte ponovno."),
+            onRetry = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CartScreenPriceFormatPreview() {
+    SevenPayTheme {
+        CartScreen(
+            CartUiState.Success(
+                Cart(
+                    items = listOf(
+                        CartItem(1, "S-010", "Mala stavka", 1, 5, 5),
+                        CartItem(2, "S-011", "Cijeli iznos", 3, 1000, 3000),
+                        CartItem(3, "S-012", "Desetice centi", 2, 99, 198)
+                    ),
+                    totalPrice = 3203
+                )
+            ),
             onRetry = {}
         )
     }
