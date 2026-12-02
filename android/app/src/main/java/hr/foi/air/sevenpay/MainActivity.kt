@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -38,6 +39,9 @@ import hr.foi.air.sevenpay.ui.login.LoginViewModel
 import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
 import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.ui.account.AccountScreen
+import hr.foi.air.sevenpay.ui.admin.users.CreateUserScreen
+import hr.foi.air.sevenpay.ui.admin.users.CreateUserViewModel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
@@ -166,9 +170,14 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
     var selectedTab by rememberSaveable {
         mutableStateOf(AdminTab.USERS)
     }
+    var showCreateUser by rememberSaveable { mutableStateOf(false) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             AdminBottomNavigationBar(
                 selectedTab = selectedTab,
@@ -184,12 +193,45 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
             when (selectedTab) {
                 AdminTab.USERS -> {
                     val userListViewModel: UserListViewModel = viewModel(factory = UserListViewModel.Factory)
-                    val state by userListViewModel.state.collectAsStateWithLifecycle()
+                    val createUserViewModel: CreateUserViewModel = viewModel(factory = CreateUserViewModel.Factory)
 
-                    UserListScreen(
-                        state = state,
-                        onRetry = userListViewModel::loadUsers
-                    )
+                    if (showCreateUser) {
+                        val createState by createUserViewModel.state.collectAsStateWithLifecycle()
+
+                        BackHandler { showCreateUser = false }
+
+                        LaunchedEffect(createState.isCreated) {
+                            if (createState.isCreated) {
+                                showCreateUser = false
+                                userListViewModel.loadUsers()
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Korisnički račun je kreiran.")
+                                }
+                            }
+                        }
+
+                        CreateUserScreen(
+                            state = createState,
+                            onFirstNameChange = createUserViewModel::onFirstNameChange,
+                            onLastNameChange = createUserViewModel::onLastNameChange,
+                            onUsernameChange = createUserViewModel::onUsernameChange,
+                            onPasswordChange = createUserViewModel::onPasswordChange,
+                            onRoleChange = createUserViewModel::onRoleChange,
+                            onSubmit = createUserViewModel::submit,
+                            onBack = { showCreateUser = false }
+                        )
+                    } else {
+                        val state by userListViewModel.state.collectAsStateWithLifecycle()
+
+                        UserListScreen(
+                            state = state,
+                            onRetry = userListViewModel::loadUsers,
+                            onCreateUserClick = {
+                                createUserViewModel.reset()
+                                showCreateUser = true
+                            }
+                        )
+                    }
                 }
                 AdminTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)
                 AdminTab.ARTICLES, AdminTab.CATEGORIES -> Text(selectedTab.title)
