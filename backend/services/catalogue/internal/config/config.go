@@ -27,9 +27,6 @@ func Load() (Config, error) {
 	if jwtSecret == "" {
 		return Config{}, fmt.Errorf("JWT_SECRET is not set")
 	}
-	if len(jwtSecret) < 32 {
-		return Config{}, fmt.Errorf("JWT_SECRET must be at least 32 bytes")
-	}
 
 	return Config{Port: port, DatabaseURL: databaseURL, JWTSecret: jwtSecret}, nil
 }

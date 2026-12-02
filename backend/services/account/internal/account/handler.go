@@ -6,6 +6,8 @@ import (
 	"log"
 	"net/http"
 	"strings"
+
+	"sevenpay/backend/libs/auth"
 )
 
 type loginRequest struct {
@@ -27,18 +29,19 @@ type createUserRequest struct {
 }
 type Handler struct {
 	auth   *AuthService
-	tokens *TokenService
+	tokens *auth.Tokens
 	users  *UserService
 }
 
-func NewHandler(auth *AuthService, tokens *TokenService, users *UserService) *Handler {
-	return &Handler{auth: auth, tokens: tokens, users: users}
+func NewHandler(authService *AuthService, tokens *auth.Tokens, users *UserService) *Handler {
+	return &Handler{auth: authService, tokens: tokens, users: users}
 }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/login", h.login)
-	mux.HandleFunc("GET /api/users", h.requireAdmin(h.listUsers))
-	mux.HandleFunc("POST /api/users", h.requireAdmin(h.createUser))
+	admin := h.tokens.RequireRole(auth.RoleAdmin)
+	mux.Handle("GET /api/users", admin(http.HandlerFunc(h.listUsers)))
+	mux.Handle("POST /api/users", admin(http.HandlerFunc(h.createUser)))
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
@@ -65,7 +68,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := h.tokens.issue(user)
+	token, err := h.tokens.Issue(auth.User{ID: user.ID, Role: auth.Role(user.Role)})
 	if err != nil {
 		log.Printf("issue token: %v", err)
 		writeError(w, http.StatusInternalServerError, "login failed")

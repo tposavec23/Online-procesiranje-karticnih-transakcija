@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 
+	"sevenpay/backend/libs/auth"
 	"sevenpay/backend/services/catalogue/internal/catalogue"
 	"sevenpay/backend/services/catalogue/internal/config"
 
@@ -15,6 +16,11 @@ func main() {
 	cfg, err := config.Load()
 	if err != nil {
 		log.Fatalf("config: %v", err)
+	}
+
+	tokens, err := auth.New(cfg.JWTSecret)
+	if err != nil {
+		log.Fatalf("JWT_SECRET: %v", err)
 	}
 
 	ctx := context.Background()
@@ -30,13 +36,12 @@ func main() {
 		log.Fatalf("database ping: %v", err)
 	}
 
-	auth := catalogue.NewAuthenticator(cfg.JWTSecret)
 	repo := catalogue.NewArticleRepository(db)
 	svc := catalogue.NewArticleService(repo)
 	handler := catalogue.NewHandler(svc)
 	cartRepo := catalogue.NewCartRepository(db)
 	cartSvc := catalogue.NewCartService(cartRepo)
-	cartHandler := catalogue.NewCartHandler(cartSvc, auth)
+	cartHandler := catalogue.NewCartHandler(cartSvc, tokens)
 
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)
