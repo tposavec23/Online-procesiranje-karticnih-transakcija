@@ -6,22 +6,24 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+
+	"sevenpay/backend/libs/auth"
 )
 
 // CartHandler translates HTTP requests into cart service calls.
 type CartHandler struct {
 	service *CartService
-	auth    *Authenticator
+	tokens  *auth.Tokens
 }
 
-func NewCartHandler(service *CartService, auth *Authenticator) *CartHandler {
-	return &CartHandler{service: service, auth: auth}
+func NewCartHandler(service *CartService, tokens *auth.Tokens) *CartHandler {
+	return &CartHandler{service: service, tokens: tokens}
 }
 
 func (h *CartHandler) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/cart", h.auth.Require(h.getCart))
-	mux.HandleFunc("POST /api/cart/items", h.auth.Require(h.addItem))
-	mux.HandleFunc("DELETE /api/cart/items/{articleId}", h.auth.Require(h.removeItem))
+	mux.Handle("GET /api/cart", h.tokens.Require(http.HandlerFunc(h.getCart)))
+	mux.Handle("POST /api/cart/items", h.tokens.Require(http.HandlerFunc(h.addItem)))
+	mux.Handle("DELETE /api/cart/items/{articleId}", h.tokens.Require(http.HandlerFunc(h.removeItem)))
 }
 
 type addItemRequest struct {
@@ -30,13 +32,13 @@ type addItemRequest struct {
 }
 
 func (h *CartHandler) getCart(w http.ResponseWriter, r *http.Request) {
-	userID, ok := userIDFromContext(r.Context())
+	user, ok := auth.UserFromContext(r.Context())
 	if !ok {
 		http.Error(w, "missing or invalid token", http.StatusUnauthorized)
 		return
 	}
 
-	cart, err := h.service.fetchCart(r.Context(), userID)
+	cart, err := h.service.fetchCart(r.Context(), user.ID)
 	if err != nil {
 		log.Printf("get cart: %v", err)
 		http.Error(w, "failed to fetch cart", http.StatusInternalServerError)
@@ -46,7 +48,7 @@ func (h *CartHandler) getCart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CartHandler) addItem(w http.ResponseWriter, r *http.Request) {
-	userID, ok := userIDFromContext(r.Context())
+	user, ok := auth.UserFromContext(r.Context())
 	if !ok {
 		http.Error(w, "missing or invalid token", http.StatusUnauthorized)
 		return
@@ -61,7 +63,7 @@ func (h *CartHandler) addItem(w http.ResponseWriter, r *http.Request) {
 		req.Quantity = 1 // adding without a quantity adds one piece
 	}
 
-	cart, err := h.service.addItem(r.Context(), userID, req.ArticleID, req.Quantity)
+	cart, err := h.service.addItem(r.Context(), user.ID, req.ArticleID, req.Quantity)
 	switch {
 	case errors.Is(err, errInvalidQuantity):
 		http.Error(w, "invalid quantity", http.StatusBadRequest)
@@ -80,7 +82,7 @@ func (h *CartHandler) addItem(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *CartHandler) removeItem(w http.ResponseWriter, r *http.Request) {
-	userID, ok := userIDFromContext(r.Context())
+	user, ok := auth.UserFromContext(r.Context())
 	if !ok {
 		http.Error(w, "missing or invalid token", http.StatusUnauthorized)
 		return
@@ -92,7 +94,7 @@ func (h *CartHandler) removeItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cart, err := h.service.removeItem(r.Context(), userID, articleID)
+	cart, err := h.service.removeItem(r.Context(), user.ID, articleID)
 	switch {
 	case errors.Is(err, errCartItemNotFound):
 		http.Error(w, "item is not in the cart", http.StatusNotFound)
