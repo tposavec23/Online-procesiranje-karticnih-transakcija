@@ -3,6 +3,7 @@ package transaction
 
 import (
 	"context"
+	"fmt"
 	"time"
 	"uuid"
 )
@@ -53,4 +54,15 @@ type Repository interface {
 	CreateOrGet(ctx context.Context, t PendingTransaction) (tx Transaction, created bool, err error)
 	// Approve changes a pending transaction to approved and returns it. It fails if the transaction is not pending.
 	Approve(ctx context.Context, id uuid.UUID) (Transaction, error)
+}
+
+// ValidationError is returned when a field of a charge request is invalid. Field is the name of the field and Code
+// is "required", "invalid" or "too_large". The error never contains the field's value.
+type ValidationError struct {
+	Field string
+	Code  string
+}
+
+func (e *ValidationError) Error() string {
+	return fmt.Sprintf("transaction: %s %s", e.Field, e.Code)
 }
