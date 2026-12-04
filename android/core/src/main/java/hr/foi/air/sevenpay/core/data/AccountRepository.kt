@@ -3,18 +3,22 @@ package hr.foi.air.sevenpay.core.data
 import com.google.gson.Gson
 import hr.foi.air.sevenpay.core.exception.CreateUserException
 import hr.foi.air.sevenpay.core.exception.InvalidCredentialsException
+import hr.foi.air.sevenpay.core.model.Role
 import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.core.network.AccountApi
 import hr.foi.air.sevenpay.core.network.ApiFieldError
 import hr.foi.air.sevenpay.core.network.CreateUserRequest
 import hr.foi.air.sevenpay.core.network.LoginRequest
 import hr.foi.air.sevenpay.core.network.SessionManager
+import hr.foi.air.sevenpay.core.network.UpdateRoleRequest
 import retrofit2.HttpException
 
 interface AccountRepository {
     suspend fun login(username: String, password: String): User
     suspend fun getUsers(): List<User>
     suspend fun createUser(request: CreateUserRequest): User
+
+    suspend fun updateRole(id: Int, role: Role): User
 }
 
 class NetworkAccountRepository(
@@ -49,4 +53,7 @@ class NetworkAccountRepository(
             throw e
         }
     }
+
+    override suspend fun updateRole(id: Int, role: Role): User =
+        api.updateRole(id, UpdateRoleRequest(role))
 }

@@ -42,9 +42,9 @@ import hr.foi.air.sevenpay.ui.account.AccountScreen
 import hr.foi.air.sevenpay.ui.admin.users.CreateUserScreen
 import hr.foi.air.sevenpay.ui.admin.users.CreateUserViewModel
 import hr.foi.air.sevenpay.ui.admin.users.EditUserScreen
-import hr.foi.air.sevenpay.ui.admin.users.UserListUiState
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import hr.foi.air.sevenpay.ui.admin.users.EditUserViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -197,6 +197,8 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                 AdminTab.USERS -> {
                     val userListViewModel: UserListViewModel = viewModel(factory = UserListViewModel.Factory)
                     val createUserViewModel: CreateUserViewModel = viewModel(factory = CreateUserViewModel.Factory)
+                    val editUserViewModel: EditUserViewModel = viewModel(factory = EditUserViewModel.Factory)
+                    val editState by editUserViewModel.state.collectAsStateWithLifecycle()
 
                     if (showCreateUser) {
                         val createState by createUserViewModel.state.collectAsStateWithLifecycle()
@@ -223,30 +225,30 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                             onSubmit = createUserViewModel::submit,
                             onBack = { showCreateUser = false }
                         )
+                    } else if (selectedUserId != null && editState.user != null) {
+                        BackHandler(enabled = !editState.isSaving) { selectedUserId = null }
+
+                        EditUserScreen(
+                            state = editState,
+                            onRoleChange = editUserViewModel::onRoleChange,
+                            onSave = editUserViewModel::save,
+                            onBack = { selectedUserId = null }
+                        )
                     } else {
                         val state by userListViewModel.state.collectAsStateWithLifecycle()
-                        val selectedUser = (state as? UserListUiState.Success)
-                            ?.users
-                            ?.find { it.id == selectedUserId }
 
-                        if (selectedUser != null) {
-                            BackHandler { selectedUserId = null }
-
-                            EditUserScreen(
-                                user = selectedUser,
-                                onBack = { selectedUserId = null }
-                            )
-                        } else {
-                            UserListScreen(
-                                state = state,
-                                onRetry = userListViewModel::loadUsers,
-                                onCreateUserClick = {
-                                    createUserViewModel.reset()
-                                    showCreateUser = true
-                                },
-                                onUserClick = { selectedUserId = it.id }
-                            )
-                        }
+                        UserListScreen(
+                            state = state,
+                            onRetry = userListViewModel::loadUsers,
+                            onCreateUserClick = {
+                                createUserViewModel.reset()
+                                showCreateUser = true
+                            },
+                            onUserClick = { clickedUser ->
+                                editUserViewModel.open(clickedUser)
+                                selectedUserId = clickedUser.id
+                            }
+                        )
                     }
                 }
                 AdminTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)

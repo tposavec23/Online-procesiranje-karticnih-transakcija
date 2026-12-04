@@ -41,12 +41,21 @@ import hr.foi.air.sevenpay.ui.theme.Raspberry
 import hr.foi.air.sevenpay.ui.theme.SecondaryText
 import hr.foi.air.sevenpay.ui.theme.SegmentBackground
 import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.text.style.TextAlign
+import hr.foi.air.sevenpay.ui.theme.DeactivatedRed
 
 @Composable
 fun EditUserScreen(
-    user: User,
+    state: EditUserUiState,
+    onRoleChange: (Role) -> Unit,
+    onSave: () -> Unit,
     onBack: () -> Unit
 ) {
+    val user = state.user ?: return
+
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -62,7 +71,7 @@ fun EditUserScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .background(SegmentBackground)
                         .border(1.dp, Border, RoundedCornerShape(14.dp))
-                        .clickable(onClick = onBack),
+                        .clickable(enabled = !state.isSaving, onClick = onBack),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -83,9 +92,9 @@ fun EditUserScreen(
             Text("Uloga", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PrimaryText)
             Spacer(Modifier.height(6.dp))
             RoleSelector(
-                selected = user.role,
-                onSelect = {},
-                enabled = true
+                selected = state.selectedRole,
+                onSelect = onRoleChange,
+                enabled = !state.isSaving
             )
         }
 
@@ -95,7 +104,43 @@ fun EditUserScreen(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            TextButton(onClick = onBack) {
+            state.error?.let {
+                Text(
+                    text = it,
+                    color = DeactivatedRed,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                )
+            }
+            Button(
+                onClick = onSave,
+                enabled = state.hasChanges && !state.isSaving,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Raspberry,
+                    contentColor = Color.White,
+                    disabledContainerColor = Raspberry.copy(alpha = 0.4f),
+                    disabledContentColor = Color.White
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+            ) {
+                if (state.isSaving) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else {
+                    Text("Spremi promjene", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onBack, enabled = !state.isSaving) {
                 Text(
                     text = "Odustani",
                     color = Raspberry,
@@ -135,9 +180,12 @@ private fun InfoRow(label: String, value: String) {
 @Preview(showBackground = true, backgroundColor = 0xFFFFF8F2, heightDp = 800)
 @Composable
 private fun EditUserScreenPreview() {
+    val user = User(2, "Ana", "Kovač", "akovac", Role.MERCHANT, true)
     SevenPayTheme {
         EditUserScreen(
-            user = User(2, "Ana", "Kovač", "akovac", Role.MERCHANT, true),
+            state = EditUserUiState(user = user, selectedRole = Role.ADMIN),
+            onRoleChange = {},
+            onSave = {},
             onBack = {}
         )
     }
