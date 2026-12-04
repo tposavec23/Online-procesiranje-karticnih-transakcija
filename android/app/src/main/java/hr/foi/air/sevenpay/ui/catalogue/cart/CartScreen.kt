@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +53,8 @@ fun CartScreen(
     state: CartUiState,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    onRemoveItem: (CartItem) -> Unit = {}
+    onRemoveItem: (CartItem) -> Unit = {},
+    onClearCart: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -61,7 +63,22 @@ fun CartScreen(
             .padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(16.dp))
-        Text("Košarica", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Košarica",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            if (state is CartUiState.Success && state.cart.items.isNotEmpty()) {
+                TextButton(onClick = onClearCart) {
+                    Text("Isprazni", color = DeactivatedRed, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
         Spacer(Modifier.height(16.dp))
 
         when (state) {
