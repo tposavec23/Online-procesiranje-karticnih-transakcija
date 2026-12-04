@@ -1,0 +1,83 @@
+// Package postgres stores transactions in the transaction schema of PostgreSQL.
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"sevenpay/backend/services/transaction/internal/transaction"
+)
+
+const columns = `id, merchant_id, (amount * 100)::bigint, status, bank, card_last4, created_at, updated_at`
+
+// TransactionRepository implements transaction.Repository. It is safe for concurrent use.
+type TransactionRepository struct {
+	pool *pgxpool.Pool
+}
+
+var _ transaction.Repository = (*TransactionRepository)(nil)
+
+// NewTransactionRepository returns a repository that runs its queries on pool. The caller closes the pool.
+func NewTransactionRepository(pool *pgxpool.Pool) *TransactionRepository {
+	return &TransactionRepository{pool: pool}
+}
+
+// CreateOrGet implements transaction.Repository. Two requests with the same key store one transaction: the unique
+// idempotency key lets only one insert through, and the other reads the stored row.
+func (r *TransactionRepository) CreateOrGet(
+	ctx context.Context,
+	t transaction.PendingTransaction,
+) (transaction.Transaction, bool, error) {
+	row := r.pool.QueryRow(ctx, `
+		INSERT INTO transaction.transactions (merchant_id, idempotency_key, amount, bank, card_last4)
+		VALUES ($1, $2, $3::numeric / 100, $4, $5)
+		ON CONFLICT (idempotency_key) DO NOTHING
+		RETURNING `+columns,
+		t.MerchantID, t.IdempotencyKey, t.Amount, t.Bank, t.CardLast4)
+	tx, err := scanTransaction(row)
+	if err == nil {
+		return tx, true, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return transaction.Transaction{}, false, fmt.Errorf("insert transaction: %w", err)
+	}
+
+	row = r.pool.QueryRow(ctx, `SELECT `+columns+` FROM transaction.transactions WHERE idempotency_key = $1`,
+		t.IdempotencyKey)
+	tx, err = scanTransaction(row)
+	if err != nil {
+		return transaction.Transaction{}, false, fmt.Errorf("select transaction by idempotency key: %w", err)
+	}
+
+	return tx, false, nil
+}
+
+// Approve implements transaction.Repository. It returns an error if the transaction is not pending.
+func (r *TransactionRepository) Approve(ctx context.Context, id uuid.UUID) (transaction.Transaction, error) {
+	row := r.pool.QueryRow(ctx, `
+		UPDATE transaction.transactions SET status = 'approved', updated_at = now()
+		WHERE id = $1 AND status = 'pending'
+		RETURNING `+columns,
+		id)
+	tx, err := scanTransaction(row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return transaction.Transaction{}, fmt.Errorf("transaction %s is not pending", id)
+	}
+	if err != nil {
+		return transaction.Transaction{}, fmt.Errorf("update transaction %s: %w", id, err)
+	}
+
+	return tx, nil
+}
+
+func scanTransaction(row pgx.Row) (transaction.Transaction, error) {
+	var tx transaction.Transaction
+	err := row.Scan(&tx.ID, &tx.MerchantID, &tx.Amount, &tx.Status, &tx.Bank, &tx.CardLast4, &tx.CreatedAt, &tx.UpdatedAt)
+
+	return tx, err
+}
