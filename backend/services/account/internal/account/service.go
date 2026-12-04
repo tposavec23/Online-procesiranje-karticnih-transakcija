@@ -11,6 +11,7 @@ import (
 // Returned for both an unknown username and a wrong password,
 // so the response does not reveal whether the account exists.
 var errInvalidCredentials = errors.New("invalid username or password")
+var errOwnRoleChange = errors.New("cannot change own role")
 
 type AuthService struct {
 	repo *UserRepository
@@ -77,7 +78,10 @@ func (s *UserService) createUser(ctx context.Context, in CreateUserInput) (User,
 	return s.repo.insert(ctx, u)
 }
 
-func (s *UserService) updateRole(ctx context.Context, id int, role Role) (User, error) {
+func (s *UserService) updateRole(ctx context.Context, actorID, id int, role Role) (User, error) {
+	if actorID == id {
+		return User{}, errOwnRoleChange
+	}
 	return s.repo.updateRole(ctx, id, role)
 }
 

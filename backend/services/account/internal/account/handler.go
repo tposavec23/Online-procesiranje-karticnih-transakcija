@@ -147,7 +147,12 @@ func (h *Handler) updateRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := h.users.updateRole(r.Context(), id, req.Role)
+	actor, _ := auth.UserFromContext(r.Context())
+	user, err := h.users.updateRole(r.Context(), actor.ID, id, req.Role)
+	if errors.Is(err, errOwnRoleChange) {
+		writeError(w, http.StatusConflict, "cannot change own role")
+		return
+	}
 	if errors.Is(err, errUserNotFound) {
 		writeError(w, http.StatusNotFound, "user not found")
 		return
