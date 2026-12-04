@@ -27,6 +27,10 @@ type createUserRequest struct {
 	Password  string `json:"password"`
 	Role      Role   `json:"role"`
 }
+
+type updateRoleRequest struct {
+	Role Role `json:"role"`
+}
 type Handler struct {
 	auth   *AuthService
 	tokens *auth.Tokens

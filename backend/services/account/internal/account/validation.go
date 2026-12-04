@@ -52,9 +52,16 @@ func (req *createUserRequest) validate() *validationError {
 		return &validationError{Field: "password", Code: "too_long"}
 	}
 
-	if req.Role != RoleMerchant && req.Role != RoleAdmin {
+	if !req.Role.valid() {
 		return &validationError{Field: "role", Code: "invalid"}
 	}
 
+	return nil
+}
+
+func (req *updateRoleRequest) validate() *validationError {
+	if !req.Role.valid() {
+		return &validationError{Field: "role", Code: "invalid"}
+	}
 	return nil
 }
