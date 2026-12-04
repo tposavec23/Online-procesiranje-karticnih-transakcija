@@ -153,6 +153,10 @@ func (h *Handler) updateRole(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "cannot change own role")
 		return
 	}
+	if errors.Is(err, errForbidden) {
+		writeError(w, http.StatusForbidden, "forbidden")
+		return
+	}
 	if errors.Is(err, errUserNotFound) {
 		writeError(w, http.StatusNotFound, "user not found")
 		return
