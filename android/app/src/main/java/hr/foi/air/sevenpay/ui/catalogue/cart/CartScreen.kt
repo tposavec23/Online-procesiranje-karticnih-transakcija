@@ -26,27 +26,37 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import hr.foi.air.sevenpay.core.model.Cart
 import hr.foi.air.sevenpay.core.model.CartItem
+import hr.foi.air.sevenpay.ui.catalogue.formatPrice
 import hr.foi.air.sevenpay.ui.theme.Border
 import hr.foi.air.sevenpay.ui.theme.CreamBackground
 import hr.foi.air.sevenpay.ui.theme.DeactivatedRed
 import hr.foi.air.sevenpay.ui.theme.LightRose
+import hr.foi.air.sevenpay.ui.theme.LowStockText
 import hr.foi.air.sevenpay.ui.theme.Raspberry
 import hr.foi.air.sevenpay.ui.theme.SecondaryText
 import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
-import hr.foi.air.sevenpay.ui.catalogue.formatPrice
 
 @Composable
 fun CartScreen(
@@ -56,6 +66,8 @@ fun CartScreen(
     onRemoveItem: (CartItem) -> Unit = {},
     onClearCart: () -> Unit = {}
 ) {
+    var showClearDialog by rememberSaveable { mutableStateOf(false) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -74,7 +86,7 @@ fun CartScreen(
                 modifier = Modifier.weight(1f)
             )
             if (state is CartUiState.Success && state.cart.items.isNotEmpty()) {
-                TextButton(onClick = onClearCart) {
+                TextButton(onClick = { showClearDialog = true }) {
                     Text("Isprazni", color = DeactivatedRed, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -127,6 +139,110 @@ fun CartScreen(
                 }
             }
         }
+    }
+
+    val successState = state as? CartUiState.Success
+    if (showClearDialog && successState != null) {
+        ClearCartDialog(
+            itemCount = successState.cart.items.sumOf { it.quantity },
+            totalPrice = successState.cart.totalPrice,
+            onConfirm = {
+                showClearDialog = false
+                onClearCart()
+            },
+            onDismiss = { showClearDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun ClearCartDialog(
+    itemCount: Int,
+    totalPrice: Long,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        ClearCartDialogContent(itemCount, totalPrice, onConfirm, onDismiss)
+    }
+}
+
+@Composable
+private fun ClearCartDialogContent(
+    itemCount: Int,
+    totalPrice: Long,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White, RoundedCornerShape(24.dp))
+            .padding(24.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .background(LightRose, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Delete,
+                contentDescription = null,
+                tint = DeactivatedRed
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Isprazniti košaricu?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = buildAnnotatedString {
+                append("Uklonit će se sve stavke (${articlesLabel(itemCount)}, ${formatPrice(totalPrice)}). ")
+                withStyle(SpanStyle(color = LowStockText)) {
+                    append("Kupnja se otkazuje.")
+                }
+            },
+            fontSize = 14.sp,
+            color = SecondaryText
+        )
+        Spacer(Modifier.height(20.dp))
+        Button(
+            onClick = onConfirm,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = DeactivatedRed,
+                contentColor = Color.White
+            )
+        ) {
+            Text("Isprazni košaricu", fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = onDismiss,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, Raspberry),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Raspberry)
+        ) {
+            Text("Odustani", fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+// Croatian plural: 1 artikl, 2 to 4 artikla, 5 or more artikala (11 to 14 are artikala).
+private fun articlesLabel(count: Int): String {
+    val lastTwo = count % 100
+    val last = count % 10
+    return when {
+        lastTwo in 11..14 -> "$count artikala"
+        last == 1 -> "$count artikl"
+        last in 2..4 -> "$count artikla"
+        else -> "$count artikala"
     }
 }
 
@@ -262,5 +378,20 @@ private fun CartScreenPriceFormatPreview() {
             ),
             onRetry = {}
         )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF8A7A78)
+@Composable
+private fun ClearCartDialogPreview() {
+    SevenPayTheme {
+        Box(Modifier.padding(24.dp)) {
+            ClearCartDialogContent(
+                itemCount = 3,
+                totalPrice = 820,
+                onConfirm = {},
+                onDismiss = {}
+            )
+        }
     }
 }
