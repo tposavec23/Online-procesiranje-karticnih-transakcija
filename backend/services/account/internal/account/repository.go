@@ -86,3 +86,22 @@ func (r *UserRepository) insert(ctx context.Context, u User) (User, error) {
 	}
 	return u, nil
 }
+
+func (r *UserRepository) updateRole(ctx context.Context, id int, role Role) (User, error) {
+	var u User
+	err := r.db.QueryRow(ctx, `
+		UPDATE account.users
+		SET role = $1
+		WHERE user_id = $2
+		RETURNING user_id, first_name, last_name, username, role, active`,
+		string(role), id).
+		Scan(&u.ID, &u.FirstName, &u.LastName, &u.Username, &u.Role, &u.Active)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, errUserNotFound
+	}
+	if err != nil {
+		return User{}, fmt.Errorf("update user role: %w", err)
+	}
+	return u, nil
+}

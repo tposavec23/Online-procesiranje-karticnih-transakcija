@@ -77,6 +77,10 @@ func (s *UserService) createUser(ctx context.Context, in CreateUserInput) (User,
 	return s.repo.insert(ctx, u)
 }
 
+func (s *UserService) updateRole(ctx context.Context, id int, role Role) (User, error) {
+	return s.repo.updateRole(ctx, id, role)
+}
+
 func hashPassword(password string) (string, error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
