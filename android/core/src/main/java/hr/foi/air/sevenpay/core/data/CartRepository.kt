@@ -12,6 +12,8 @@ interface CartRepository {
     suspend fun addToCart(articleId: Int, quantity: Int): Cart
     suspend fun getCart(): Cart
     suspend fun removeFromCart(articleId : Int): Cart
+    suspend fun clearCart() : Cart
+
 }
 
 class NetworkCartRepository(
@@ -39,4 +41,5 @@ class NetworkCartRepository(
             throw e
         }
     }
+    override suspend fun clearCart(): Cart = api.clearCart()
 }
