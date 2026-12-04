@@ -41,6 +41,8 @@ import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.ui.account.AccountScreen
 import hr.foi.air.sevenpay.ui.admin.users.CreateUserScreen
 import hr.foi.air.sevenpay.ui.admin.users.CreateUserViewModel
+import hr.foi.air.sevenpay.ui.admin.users.EditUserScreen
+import hr.foi.air.sevenpay.ui.admin.users.UserListUiState
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -171,6 +173,7 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
         mutableStateOf(AdminTab.USERS)
     }
     var showCreateUser by rememberSaveable { mutableStateOf(false) }
+    var selectedUserId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -222,15 +225,28 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                         )
                     } else {
                         val state by userListViewModel.state.collectAsStateWithLifecycle()
+                        val selectedUser = (state as? UserListUiState.Success)
+                            ?.users
+                            ?.find { it.id == selectedUserId }
 
-                        UserListScreen(
-                            state = state,
-                            onRetry = userListViewModel::loadUsers,
-                            onCreateUserClick = {
-                                createUserViewModel.reset()
-                                showCreateUser = true
-                            }
-                        )
+                        if (selectedUser != null) {
+                            BackHandler { selectedUserId = null }
+
+                            EditUserScreen(
+                                user = selectedUser,
+                                onBack = { selectedUserId = null }
+                            )
+                        } else {
+                            UserListScreen(
+                                state = state,
+                                onRetry = userListViewModel::loadUsers,
+                                onCreateUserClick = {
+                                    createUserViewModel.reset()
+                                    showCreateUser = true
+                                },
+                                onUserClick = { selectedUserId = it.id }
+                            )
+                        }
                     }
                 }
                 AdminTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)

@@ -243,7 +243,7 @@ private fun FormField(
 }
 
 @Composable
-private fun RoleSelector(
+fun RoleSelector(
     selected: Role,
     onSelect: (Role) -> Unit,
     enabled: Boolean
