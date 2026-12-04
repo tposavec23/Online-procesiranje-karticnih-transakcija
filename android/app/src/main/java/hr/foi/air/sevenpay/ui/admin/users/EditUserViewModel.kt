@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import hr.foi.air.sevenpay.SevenPayApplication
 import hr.foi.air.sevenpay.core.data.AccountRepository
+import hr.foi.air.sevenpay.core.exception.UpdateRoleException
 import hr.foi.air.sevenpay.core.model.Role
 import hr.foi.air.sevenpay.core.model.User
 import kotlinx.coroutines.CancellationException
@@ -43,8 +44,17 @@ class EditUserViewModel(
                 _state.update { it.copy(isSaving = false, isSaved = true) }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: UpdateRoleException) {
+                val message = when (e.code) {
+                    409 -> "Ne možete promijeniti vlastitu ulogu."
+                    404 -> "Korisnik više ne postoji."
+                    else -> "Uloga nije promijenjena. Pokušajte ponovno."
+                }
+                _state.update { it.copy(isSaving = false, error = message) }
             } catch (e: Exception) {
-                _state.update { it.copy(isSaving = false, error = "Uloga nije promijenjena.") }
+                _state.update {
+                    it.copy(isSaving = false, error = "Uloga nije promijenjena. Provjerite vezu i pokušajte ponovno.")
+                }
             }
         }
     }

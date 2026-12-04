@@ -228,6 +228,16 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                     } else if (selectedUserId != null && editState.user != null) {
                         BackHandler(enabled = !editState.isSaving) { selectedUserId = null }
 
+                        LaunchedEffect(editState.isSaved) {
+                            if (editState.isSaved) {
+                                selectedUserId = null
+                                userListViewModel.loadUsers()
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Uloga je uspješno promijenjena.")
+                                }
+                            }
+                        }
+
                         EditUserScreen(
                             state = editState,
                             onRoleChange = editUserViewModel::onRoleChange,

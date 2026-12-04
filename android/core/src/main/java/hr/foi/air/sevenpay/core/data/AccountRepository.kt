@@ -3,6 +3,7 @@ package hr.foi.air.sevenpay.core.data
 import com.google.gson.Gson
 import hr.foi.air.sevenpay.core.exception.CreateUserException
 import hr.foi.air.sevenpay.core.exception.InvalidCredentialsException
+import hr.foi.air.sevenpay.core.exception.UpdateRoleException
 import hr.foi.air.sevenpay.core.model.Role
 import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.core.network.AccountApi
@@ -54,6 +55,14 @@ class NetworkAccountRepository(
         }
     }
 
-    override suspend fun updateRole(id: Int, role: Role): User =
-        api.updateRole(id, UpdateRoleRequest(role))
+    override suspend fun updateRole(id: Int, role: Role): User {
+        try {
+            return api.updateRole(id, UpdateRoleRequest(role))
+        } catch (e: HttpException) {
+            if (e.code() == 400 || e.code() == 404 || e.code() == 409) {
+                throw UpdateRoleException(e.code())
+            }
+            throw e
+        }
+    }
 }
