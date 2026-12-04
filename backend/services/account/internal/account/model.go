@@ -7,6 +7,10 @@ const (
 	RoleAdmin    Role = "ADMIN"
 )
 
+func (r Role) valid() bool {
+	return r == RoleMerchant || r == RoleAdmin
+}
+
 type User struct {
 	ID           int    `json:"id"`
 	FirstName    string `json:"firstName"`

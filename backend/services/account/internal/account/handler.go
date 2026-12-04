@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"sevenpay/backend/libs/auth"
@@ -27,6 +28,10 @@ type createUserRequest struct {
 	Password  string `json:"password"`
 	Role      Role   `json:"role"`
 }
+
+type updateRoleRequest struct {
+	Role Role `json:"role"`
+}
 type Handler struct {
 	auth   *AuthService
 	tokens *auth.Tokens
@@ -42,6 +47,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	admin := h.tokens.RequireRole(auth.RoleAdmin)
 	mux.Handle("GET /api/users", admin(http.HandlerFunc(h.listUsers)))
 	mux.Handle("POST /api/users", admin(http.HandlerFunc(h.createUser)))
+	mux.Handle("PATCH /api/users/{id}/role", admin(http.HandlerFunc(h.updateRole)))
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
@@ -121,6 +127,47 @@ func (h *Handler) createUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusCreated, user)
+}
+
+func (h *Handler) updateRole(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid user id")
+		return
+	}
+
+	var req updateRoleRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	if verr := req.validate(); verr != nil {
+		writeFieldError(w, http.StatusBadRequest, verr)
+		return
+	}
+
+	actor, _ := auth.UserFromContext(r.Context())
+	user, err := h.users.updateRole(r.Context(), actor.ID, id, req.Role)
+	if errors.Is(err, errOwnRoleChange) {
+		writeError(w, http.StatusConflict, "cannot change own role")
+		return
+	}
+	if errors.Is(err, errForbidden) {
+		writeError(w, http.StatusForbidden, "forbidden")
+		return
+	}
+	if errors.Is(err, errUserNotFound) {
+		writeError(w, http.StatusNotFound, "user not found")
+		return
+	}
+	if err != nil {
+		log.Printf("update user role: %v", err)
+		writeError(w, http.StatusInternalServerError, "failed to update user role")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, user)
 }
 
 func writeJSON(w http.ResponseWriter, status int, data any) {

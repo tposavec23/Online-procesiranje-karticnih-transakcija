@@ -86,3 +86,57 @@ func (r *UserRepository) insert(ctx context.Context, u User) (User, error) {
 	}
 	return u, nil
 }
+
+func (r *UserRepository) updateRole(
+	ctx context.Context,
+	id int,
+	role Role,
+	check func(adminIDs []int) error,
+) (User, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return User{}, fmt.Errorf("begin update role: %w", err)
+	}
+	// Rollback is a no-op after a successful Commit.
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	// ORDER BY keeps the lock order the same in every transaction (no deadlocks).
+	rows, err := tx.Query(ctx, `
+		SELECT user_id
+		FROM account.users
+		WHERE role = 'ADMIN' AND active = true
+		ORDER BY user_id
+		FOR UPDATE`)
+	if err != nil {
+		return User{}, fmt.Errorf("lock admins: %w", err)
+	}
+	adminIDs, err := pgx.CollectRows(rows, pgx.RowTo[int])
+	if err != nil {
+		return User{}, fmt.Errorf("read admins: %w", err)
+	}
+
+	if err := check(adminIDs); err != nil {
+		return User{}, err
+	}
+
+	var u User
+	err = tx.QueryRow(ctx, `
+		UPDATE account.users
+		SET role = $1,
+		    updated_at = CURRENT_TIMESTAMP
+		WHERE user_id = $2
+		RETURNING user_id, first_name, last_name, username, role, active`,
+		string(role), id).
+		Scan(&u.ID, &u.FirstName, &u.LastName, &u.Username, &u.Role, &u.Active)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, errUserNotFound
+	}
+	if err != nil {
+		return User{}, fmt.Errorf("update user role: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return User{}, fmt.Errorf("commit update role: %w", err)
+	}
+	return u, nil
+}

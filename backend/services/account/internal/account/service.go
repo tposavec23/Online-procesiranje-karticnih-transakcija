@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -11,6 +12,8 @@ import (
 // Returned for both an unknown username and a wrong password,
 // so the response does not reveal whether the account exists.
 var errInvalidCredentials = errors.New("invalid username or password")
+var errOwnRoleChange = errors.New("cannot change own role")
+var errForbidden = errors.New("actor is not an active admin")
 
 type AuthService struct {
 	repo *UserRepository
@@ -75,6 +78,18 @@ func (s *UserService) createUser(ctx context.Context, in CreateUserInput) (User,
 	}
 
 	return s.repo.insert(ctx, u)
+}
+
+func (s *UserService) updateRole(ctx context.Context, actorID, id int, role Role) (User, error) {
+	if actorID == id {
+		return User{}, errOwnRoleChange
+	}
+	return s.repo.updateRole(ctx, id, role, func(adminIDs []int) error {
+		if !slices.Contains(adminIDs, actorID) {
+			return errForbidden
+		}
+		return nil
+	})
 }
 
 func hashPassword(password string) (string, error) {
