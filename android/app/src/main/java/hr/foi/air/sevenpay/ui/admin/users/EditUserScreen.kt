@@ -52,7 +52,8 @@ fun EditUserScreen(
     state: EditUserUiState,
     onRoleChange: (Role) -> Unit,
     onSave: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    isOwnAccount: Boolean,
 ) {
     val user = state.user ?: return
 
@@ -94,8 +95,16 @@ fun EditUserScreen(
             RoleSelector(
                 selected = state.selectedRole,
                 onSelect = onRoleChange,
-                enabled = !state.isSaving
+                enabled = !state.isSaving && !isOwnAccount
             )
+            if (isOwnAccount) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Ne možete promijeniti vlastitu ulogu.",
+                    fontSize = 12.sp,
+                    color = SecondaryText
+                )
+            }
         }
 
         Column(
@@ -183,6 +192,7 @@ private fun EditUserScreenPreview() {
     val user = User(2, "Ana", "Kovač", "akovac", Role.MERCHANT, true)
     SevenPayTheme {
         EditUserScreen(
+            isOwnAccount = false,
             state = EditUserUiState(user = user, selectedRole = Role.ADMIN),
             onRoleChange = {},
             onSave = {},

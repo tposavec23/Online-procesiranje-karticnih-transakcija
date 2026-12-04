@@ -240,6 +240,7 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
 
                         EditUserScreen(
                             state = editState,
+                            isOwnAccount = editState.user?.id == user.id,
                             onRoleChange = editUserViewModel::onRoleChange,
                             onSave = editUserViewModel::save,
                             onBack = { selectedUserId = null }
