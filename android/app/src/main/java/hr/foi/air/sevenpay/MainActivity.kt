@@ -155,7 +155,8 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                     CartScreen(
                         state = cartState,
                         onRetry = cartViewModel::loadCart,
-                        onRemoveItem = cartViewModel::removeFromCart
+                        onRemoveItem = cartViewModel::removeFromCart,
+                        onClearCart = cartViewModel::clearCart
                     )
                 }
                 MerchantTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)
