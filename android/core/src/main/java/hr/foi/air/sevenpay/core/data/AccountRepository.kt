@@ -59,7 +59,7 @@ class NetworkAccountRepository(
         try {
             return api.updateRole(id, UpdateRoleRequest(role))
         } catch (e: HttpException) {
-            if (e.code() == 400 || e.code() == 404 || e.code() == 409) {
+            if (e.code() == 400 || e.code() == 403 || e.code() == 404 || e.code() == 409) {
                 throw UpdateRoleException(e.code())
             }
             throw e
