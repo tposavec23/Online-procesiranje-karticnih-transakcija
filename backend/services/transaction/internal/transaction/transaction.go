@@ -3,6 +3,7 @@ package transaction
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 	"uuid"
@@ -55,6 +56,14 @@ type Repository interface {
 	// Approve changes a pending transaction to approved and returns it. It fails if the transaction is not pending.
 	Approve(ctx context.Context, id uuid.UUID) (Transaction, error)
 }
+
+var (
+	// ErrBankInvalidRequest is returned when the bank does not accept the format of the request, so nothing was
+	// charged.
+	ErrBankInvalidRequest = errors.New("transaction: request does not fit the bank's format")
+	// ErrBankFailed is returned when the bank could not be reached or did not approve the payment.
+	ErrBankFailed = errors.New("transaction: bank request failed")
+)
 
 // ValidationError is returned when a field of a charge request is invalid. Field is the name of the field and Code
 // is "required", "invalid" or "too_large". The error never contains the field's value.

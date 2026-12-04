@@ -92,3 +92,18 @@ func TestCard_masked(t *testing.T) {
 		assert.NotContains(t, out, "2705", "the expiry date is left out")
 	}
 }
+
+func TestCard_maskedInRequests(t *testing.T) {
+	t.Parallel()
+
+	card, err := transaction.NewCard(examplePAN, "2705")
+	require.NoError(t, err)
+
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+	logger.Info("charge", "request", transaction.ChargeRequest{Card: card})
+	logger.Info("authorize", "authorization", transaction.Authorization{Card: card})
+
+	assert.NotContains(t, logs.String(), examplePAN)
+	assert.NotContains(t, logs.String(), "2705", "the expiry date is left out")
+}
