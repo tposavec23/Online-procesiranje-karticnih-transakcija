@@ -34,6 +34,7 @@ class CartViewModel(
 
     private var isAdding = false
     private var isRemoving = false
+    private var isClearing = false
 
     init {
         loadCart()
@@ -106,6 +107,27 @@ class CartViewModel(
         }
     }
 
+    fun clearCart() {
+        if (isClearing) return
+        isClearing = true
+
+        viewModelScope.launch {
+            val message = try {
+                // The server returns the empty cart with the total price reset to zero.
+                val cart = cartRepository.clearCart()
+                _state.value = CartUiState.Success(cart)
+                "Košarica je ispražnjena."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The cart state is left as it was, so nothing disappears from the screen.
+                "Pražnjenje košarice nije uspjelo. Provjerite vezu i pokušajte ponovno."
+            } finally {
+                isClearing = false
+            }
+            _messages.send(message)
+        }
+    }
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

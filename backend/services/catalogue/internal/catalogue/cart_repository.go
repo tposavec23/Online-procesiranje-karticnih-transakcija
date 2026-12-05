@@ -142,3 +142,23 @@ func (r *CartRepository) removeItem(ctx context.Context, userID, articleID int) 
 	}
 	return nil
 }
+
+// clear removes all items from the user's cart and refreshes the cart's updated_at
+// in the same statement. Clearing an empty cart is not an error.
+func (r *CartRepository) clear(ctx context.Context, userID int) error {
+	_, err := r.db.Exec(ctx, `
+		WITH cleared AS (
+			DELETE FROM catalogue.cart_item AS ci
+			USING catalogue.cart AS c
+			WHERE ci.cart_id = c.cart_id
+			  AND c.user_id = $1
+			RETURNING ci.cart_id
+		)
+		UPDATE catalogue.cart
+		SET updated_at = CURRENT_TIMESTAMP
+		WHERE cart_id IN (SELECT cart_id FROM cleared)`, userID)
+	if err != nil {
+		return fmt.Errorf("delete cart items: %w", err)
+	}
+	return nil
+}

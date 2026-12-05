@@ -22,4 +22,7 @@ interface CartApi {
 
     @DELETE("api/cart/items/{articleId}")
     suspend fun removeItem(@Path("articleId") articleId: Int): Cart
+
+    @DELETE("api/cart")
+    suspend fun clearCart(): Cart
 }

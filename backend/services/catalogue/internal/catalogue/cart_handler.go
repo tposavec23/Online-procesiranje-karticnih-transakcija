@@ -24,6 +24,7 @@ func (h *CartHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/cart", h.tokens.Require(http.HandlerFunc(h.getCart)))
 	mux.Handle("POST /api/cart/items", h.tokens.Require(http.HandlerFunc(h.addItem)))
 	mux.Handle("DELETE /api/cart/items/{articleId}", h.tokens.Require(http.HandlerFunc(h.removeItem)))
+	mux.Handle("DELETE /api/cart", h.tokens.Require(http.HandlerFunc(h.clearCart)))
 }
 
 type addItemRequest struct {
@@ -104,4 +105,20 @@ func (h *CartHandler) removeItem(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, cart)
 	}
+}
+
+func (h *CartHandler) clearCart(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "missing or invalid token", http.StatusUnauthorized)
+		return
+	}
+
+	cart, err := h.service.clearCart(r.Context(), user.ID)
+	if err != nil {
+		log.Printf("clear cart: %v", err)
+		http.Error(w, "failed to clear cart", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, cart)
 }

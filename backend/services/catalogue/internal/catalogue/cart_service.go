@@ -49,3 +49,10 @@ func (s *CartService) removeItem(ctx context.Context, userID, articleID int) (Ca
 	}
 	return s.fetchCart(ctx, userID)
 }
+
+func (s *CartService) clearCart(ctx context.Context, userID int) (Cart, error) {
+	if err := s.repo.clear(ctx, userID); err != nil {
+		return Cart{}, fmt.Errorf("clear cart: %w", err)
+	}
+	return s.fetchCart(ctx, userID)
+}
