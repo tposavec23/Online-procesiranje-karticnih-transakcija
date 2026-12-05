@@ -1,0 +1,77 @@
+// Package transaction charges a card for a merchant's sale and keeps the charge as a transaction.
+package transaction
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+	"uuid"
+)
+
+// Status is the state of a transaction.
+type Status string
+
+// The statuses a transaction can have.
+const (
+	StatusPending  Status = "pending"
+	StatusApproved Status = "approved"
+)
+
+// Bank is the bank that charges the card of a transaction.
+type Bank string
+
+// Bank1 is the only bank, so every card is charged through it.
+const Bank1 Bank = "bank1"
+
+// Amount is an amount of money in euro cents, so 12.99 EUR is 1299.
+type Amount int64
+
+// Transaction is a charge stored in the database.
+type Transaction struct {
+	ID         uuid.UUID
+	MerchantID int
+	Amount     Amount
+	Status     Status
+	Bank       Bank
+	CardLast4  string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+// PendingTransaction is a new charge that is not stored yet. Repository stores it with the status pending.
+type PendingTransaction struct {
+	IdempotencyKey uuid.UUID
+	MerchantID     int
+	Amount         Amount
+	Bank           Bank
+	CardLast4      string
+}
+
+// Repository stores and updates transactions. It must be safe for concurrent use.
+type Repository interface {
+	// CreateOrGet stores a new pending transaction. If a transaction with the same idempotency key is already
+	// stored, it returns that one instead; created reports whether the transaction was stored now.
+	CreateOrGet(ctx context.Context, t PendingTransaction) (tx Transaction, created bool, err error)
+	// Approve changes a pending transaction to approved and returns it. It fails if the transaction is not pending.
+	Approve(ctx context.Context, id uuid.UUID) (Transaction, error)
+}
+
+var (
+	// ErrBankInvalidRequest is returned when the bank does not accept the format of the request, so nothing was
+	// charged.
+	ErrBankInvalidRequest = errors.New("transaction: request does not fit the bank's format")
+	// ErrBankFailed is returned when the bank could not be reached or did not approve the payment.
+	ErrBankFailed = errors.New("transaction: bank request failed")
+)
+
+// ValidationError is returned when a field of a charge request is invalid. Field is the name of the field and Code
+// is "required", "invalid" or "too_large". The error never contains the field's value.
+type ValidationError struct {
+	Field string
+	Code  string
+}
+
+func (e *ValidationError) Error() string {
+	return fmt.Sprintf("transaction: %s %s", e.Field, e.Code)
+}
