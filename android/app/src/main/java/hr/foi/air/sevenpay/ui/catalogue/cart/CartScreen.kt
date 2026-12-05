@@ -62,6 +62,7 @@ import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
 fun CartScreen(
     state: CartUiState,
     onRetry: () -> Unit,
+    onCheckout: () -> Unit,
     modifier: Modifier = Modifier,
     onRemoveItem: (CartItem) -> Unit = {},
     onClearCart: () -> Unit = {}
@@ -109,6 +110,7 @@ fun CartScreen(
                     }
                 } else {
                     LazyColumn(
+                        modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(bottom = 16.dp)
                     ) {
@@ -119,6 +121,7 @@ fun CartScreen(
                             )
                         }
                     }
+                    CheckoutButton(onClick = onCheckout)
                 }
             }
 
@@ -152,6 +155,21 @@ fun CartScreen(
             },
             onDismiss = { showClearDialog = false }
         )
+    }
+}
+
+@Composable
+private fun CheckoutButton(onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp)
+            .height(52.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Raspberry, contentColor = Color.White)
+    ) {
+        Text("Nastavi na naplatu", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -330,7 +348,7 @@ private val sampleCart = Cart(
 @Composable
 private fun CartScreenPreview() {
     SevenPayTheme {
-        CartScreen(CartUiState.Success(sampleCart), onRetry = {})
+        CartScreen(CartUiState.Success(sampleCart), onRetry = {}, onCheckout = {})
     }
 }
 
@@ -338,7 +356,7 @@ private fun CartScreenPreview() {
 @Composable
 private fun CartScreenEmptyPreview() {
     SevenPayTheme {
-        CartScreen(CartUiState.Success(Cart(items = emptyList(), totalPrice = 0)), onRetry = {})
+        CartScreen(CartUiState.Success(Cart(items = emptyList(), totalPrice = 0)), onRetry = {}, onCheckout = {})
     }
 }
 
@@ -346,7 +364,7 @@ private fun CartScreenEmptyPreview() {
 @Composable
 private fun CartScreenLoadingPreview() {
     SevenPayTheme {
-        CartScreen(CartUiState.Loading, onRetry = {})
+        CartScreen(CartUiState.Loading, onRetry = {}, onCheckout = {})
     }
 }
 
@@ -356,7 +374,8 @@ private fun CartScreenErrorPreview() {
     SevenPayTheme {
         CartScreen(
             CartUiState.Error("Dohvat košarice nije uspio. Provjerite vezu i pokušajte ponovno."),
-            onRetry = {}
+            onRetry = {},
+            onCheckout = {}
         )
     }
 }
@@ -376,7 +395,8 @@ private fun CartScreenPriceFormatPreview() {
                     totalPrice = 3203
                 )
             ),
-            onRetry = {}
+            onRetry = {},
+            onCheckout = {}
         )
     }
 }

@@ -30,12 +30,14 @@ import hr.foi.air.sevenpay.navigation.MerchantTab
 import hr.foi.air.sevenpay.ui.admin.users.UserListScreen
 import hr.foi.air.sevenpay.ui.admin.users.UserListViewModel
 import hr.foi.air.sevenpay.ui.catalogue.cart.CartScreen
+import hr.foi.air.sevenpay.ui.catalogue.cart.CartUiState
 import hr.foi.air.sevenpay.ui.catalogue.cart.CartViewModel
 import hr.foi.air.sevenpay.ui.catalogue.detail.ArticleDetailRoute
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueScreen
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueViewModel
 import hr.foi.air.sevenpay.ui.login.LoginScreen
 import hr.foi.air.sevenpay.ui.login.LoginViewModel
+import hr.foi.air.sevenpay.ui.payment.PaymentRoute
 import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
 import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.ui.account.AccountScreen
@@ -83,6 +85,7 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
     var selectedArticleId by rememberSaveable {
         mutableStateOf<Int?>(null)
     }
+    var showPayment by rememberSaveable { mutableStateOf(false) }
 
     val cartViewModel: CartViewModel = viewModel(
         key = "cart-${user.id}",
@@ -108,6 +111,7 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                 onTabSelected = {
                     selectedTab = it
                     selectedArticleId = null
+                    showPayment = false
                 }
             )
         }
@@ -153,13 +157,24 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                 }
                 MerchantTab.CART -> {
                     val cartState by cartViewModel.state.collectAsStateWithLifecycle()
+                    val cart = (cartState as? CartUiState.Success)?.cart
 
-                    CartScreen(
-                        state = cartState,
-                        onRetry = cartViewModel::loadCart,
-                        onRemoveItem = cartViewModel::removeFromCart,
-                        onClearCart = cartViewModel::clearCart
-                    )
+                    if (showPayment && cart != null && cart.items.isNotEmpty()) {
+                        BackHandler { showPayment = false }
+                        PaymentRoute(
+                            total = cart.totalPrice,
+                            onPay = {}, // sending the charge comes with WBL-285
+                            onBack = { showPayment = false }
+                        )
+                    } else {
+                        CartScreen(
+                            state = cartState,
+                            onRetry = cartViewModel::loadCart,
+                            onCheckout = { showPayment = true },
+                            onRemoveItem = cartViewModel::removeFromCart,
+                            onClearCart = cartViewModel::clearCart
+                        )
+                    }
                 }
                 MerchantTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)
                 MerchantTab.TRANSACTIONS -> Text(selectedTab.title)
