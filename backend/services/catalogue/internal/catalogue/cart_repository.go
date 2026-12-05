@@ -158,7 +158,7 @@ func (r *CartRepository) clear(ctx context.Context, userID int) error {
 		SET updated_at = CURRENT_TIMESTAMP
 		WHERE cart_id IN (SELECT cart_id FROM cleared)`, userID)
 	if err != nil {
-		return fmt.Errorf("clear cart: %w", err)
+		return fmt.Errorf("delete cart items: %w", err)
 	}
 	return nil
 }
