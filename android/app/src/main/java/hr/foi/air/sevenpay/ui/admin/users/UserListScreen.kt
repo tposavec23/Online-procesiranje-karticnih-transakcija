@@ -54,7 +54,8 @@ import hr.foi.air.sevenpay.ui.theme.UnavailableText
 fun UserListScreen(
     state: UserListUiState,
     onRetry: () -> Unit,
-    onCreateUserClick: () -> Unit
+    onCreateUserClick: () -> Unit,
+    onUserClick: (User) -> Unit
 ) {
     when (state) {
         UserListUiState.Loading -> Box(
@@ -149,15 +150,16 @@ fun UserListScreen(
                 }
             }
             items(state.users, key = { it.id }) { user ->
-                UserRow(user)
+                UserRow(user = user, onClick = { onUserClick(user) })
             }
         }
     }
 }
 
 @Composable
-private fun UserRow(user: User) {
+private fun UserRow(user: User, onClick: () -> Unit) {
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
@@ -271,7 +273,8 @@ private fun UserListScreenPreview() {
                 )
             ),
             onRetry = {},
-            onCreateUserClick = {}
+            onCreateUserClick = {},
+            onUserClick = {}
         )
     }
 }
@@ -280,6 +283,6 @@ private fun UserListScreenPreview() {
 @Composable
 private fun UserListScreenEmptyPreview() {
     SevenPayTheme {
-        UserListScreen(state = UserListUiState.Empty, onRetry = {}, onCreateUserClick = {})
+        UserListScreen(state = UserListUiState.Empty, onRetry = {}, onCreateUserClick = {}, onUserClick = {})
     }
 }

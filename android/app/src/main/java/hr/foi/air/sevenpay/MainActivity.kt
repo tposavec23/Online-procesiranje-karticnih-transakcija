@@ -41,8 +41,10 @@ import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.ui.account.AccountScreen
 import hr.foi.air.sevenpay.ui.admin.users.CreateUserScreen
 import hr.foi.air.sevenpay.ui.admin.users.CreateUserViewModel
+import hr.foi.air.sevenpay.ui.admin.users.EditUserScreen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import hr.foi.air.sevenpay.ui.admin.users.EditUserViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -172,6 +174,7 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
         mutableStateOf(AdminTab.USERS)
     }
     var showCreateUser by rememberSaveable { mutableStateOf(false) }
+    var selectedUserId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -195,6 +198,8 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                 AdminTab.USERS -> {
                     val userListViewModel: UserListViewModel = viewModel(factory = UserListViewModel.Factory)
                     val createUserViewModel: CreateUserViewModel = viewModel(factory = CreateUserViewModel.Factory)
+                    val editUserViewModel: EditUserViewModel = viewModel(factory = EditUserViewModel.Factory)
+                    val editState by editUserViewModel.state.collectAsStateWithLifecycle()
 
                     if (showCreateUser) {
                         val createState by createUserViewModel.state.collectAsStateWithLifecycle()
@@ -221,6 +226,26 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                             onSubmit = createUserViewModel::submit,
                             onBack = { showCreateUser = false }
                         )
+                    } else if (selectedUserId != null && editState.user != null) {
+                        BackHandler(enabled = !editState.isSaving) { selectedUserId = null }
+
+                        LaunchedEffect(editState.isSaved) {
+                            if (editState.isSaved) {
+                                selectedUserId = null
+                                userListViewModel.loadUsers()
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Uloga je uspješno promijenjena.")
+                                }
+                            }
+                        }
+
+                        EditUserScreen(
+                            state = editState,
+                            isOwnAccount = editState.user?.id == user.id,
+                            onRoleChange = editUserViewModel::onRoleChange,
+                            onSave = editUserViewModel::save,
+                            onBack = { selectedUserId = null }
+                        )
                     } else {
                         val state by userListViewModel.state.collectAsStateWithLifecycle()
 
@@ -230,6 +255,10 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                             onCreateUserClick = {
                                 createUserViewModel.reset()
                                 showCreateUser = true
+                            },
+                            onUserClick = { clickedUser ->
+                                editUserViewModel.open(clickedUser)
+                                selectedUserId = clickedUser.id
                             }
                         )
                     }
