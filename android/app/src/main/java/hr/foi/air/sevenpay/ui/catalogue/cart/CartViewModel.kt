@@ -48,7 +48,7 @@ class CartViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                CartUiState.Error("Dohvat košarice nije uspio. Provjerite vezu i pokušajte ponovno.")
+                CartUiState.Error("Dohvat košarice i ukupne cijene nije uspio. Provjerite vezu i pokušajte ponovno.")
             }
         }
     }
