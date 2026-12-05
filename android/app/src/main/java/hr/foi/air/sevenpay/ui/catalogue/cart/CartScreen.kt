@@ -1,3 +1,4 @@
+
 package hr.foi.air.sevenpay.ui.catalogue.cart
 
 import androidx.compose.foundation.BorderStroke
@@ -11,11 +12,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Button
@@ -41,6 +46,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -76,6 +82,7 @@ fun CartScreen(
             .padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(16.dp))
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -86,12 +93,18 @@ fun CartScreen(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
+
             if (state is CartUiState.Success && state.cart.items.isNotEmpty()) {
                 TextButton(onClick = { showClearDialog = true }) {
-                    Text("Isprazni", color = DeactivatedRed, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Isprazni",
+                        color = DeactivatedRed,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
+
         Spacer(Modifier.height(16.dp))
 
         when (state) {
@@ -100,27 +113,34 @@ fun CartScreen(
             }
 
             is CartUiState.Success -> {
-                if (state.cart.items.isEmpty()) {
-                    CenteredContent {
-                        Text(
-                            "Košarica je prazna.",
-                            color = SecondaryText,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(bottom = 16.dp)
-                    ) {
-                        items(state.cart.items, key = { it.articleId }) { item ->
-                            CartItemCard(
-                                item = item,
-                                onRemove = { onRemoveItem(item) }
+                Box(modifier = Modifier.weight(1f)) {
+                    if (state.cart.items.isEmpty()) {
+                        CenteredContent {
+                            Text(
+                                "Košarica je prazna.",
+                                color = SecondaryText,
+                                textAlign = TextAlign.Center
                             )
                         }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(bottom = 16.dp)
+                        ) {
+                            items(state.cart.items, key = { it.articleId }) { item ->
+                                CartItemCard(
+                                    item = item,
+                                    onRemove = { onRemoveItem(item) }
+                                )
+                            }
+                        }
                     }
+                }
+
+                CartSummary(cart = state.cart)
+
+                if (state.cart.items.isNotEmpty()) {
                     CheckoutButton(onClick = onCheckout)
                 }
             }
@@ -132,10 +152,14 @@ fun CartScreen(
                         color = MaterialTheme.colorScheme.error,
                         textAlign = TextAlign.Center
                     )
+
                     Spacer(Modifier.height(12.dp))
+
                     Button(
                         onClick = onRetry,
-                        colors = ButtonDefaults.buttonColors(containerColor = Raspberry)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Raspberry
+                        )
                     ) {
                         Text("Pokušaj ponovno")
                     }
@@ -145,6 +169,7 @@ fun CartScreen(
     }
 
     val successState = state as? CartUiState.Success
+
     if (showClearDialog && successState != null) {
         ClearCartDialog(
             itemCount = successState.cart.items.sumOf { it.quantity },
@@ -181,7 +206,12 @@ private fun ClearCartDialog(
     onDismiss: () -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        ClearCartDialogContent(itemCount, totalPrice, onConfirm, onDismiss)
+        ClearCartDialogContent(
+            itemCount,
+            totalPrice,
+            onConfirm,
+            onDismiss
+        )
     }
 }
 
@@ -210,12 +240,23 @@ private fun ClearCartDialogContent(
                 tint = DeactivatedRed
             )
         }
+
         Spacer(Modifier.height(12.dp))
-        Text("Isprazniti košaricu?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+
+        Text(
+            "Isprazniti košaricu?",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold
+        )
+
         Spacer(Modifier.height(8.dp))
+
         Text(
             text = buildAnnotatedString {
-                append("Uklonit će se sve stavke (${articlesLabel(itemCount)}, ${formatPrice(totalPrice)}). ")
+                append(
+                    "Uklonit će se sve stavke (${articlesLabel(itemCount)}, ${formatPrice(totalPrice)}). "
+                )
+
                 withStyle(SpanStyle(color = LowStockText)) {
                     append("Kupnja se otkazuje.")
                 }
@@ -223,7 +264,9 @@ private fun ClearCartDialogContent(
             fontSize = 14.sp,
             color = SecondaryText
         )
+
         Spacer(Modifier.height(20.dp))
+
         Button(
             onClick = onConfirm,
             modifier = Modifier
@@ -235,9 +278,14 @@ private fun ClearCartDialogContent(
                 contentColor = Color.White
             )
         ) {
-            Text("Isprazni košaricu", fontWeight = FontWeight.Bold)
+            Text(
+                "Isprazni košaricu",
+                fontWeight = FontWeight.Bold
+            )
         }
+
         Spacer(Modifier.height(12.dp))
+
         OutlinedButton(
             onClick = onDismiss,
             modifier = Modifier
@@ -245,9 +293,14 @@ private fun ClearCartDialogContent(
                 .height(52.dp),
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, Raspberry),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Raspberry)
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = Raspberry
+            )
         ) {
-            Text("Odustani", fontWeight = FontWeight.SemiBold)
+            Text(
+                "Odustani",
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
@@ -256,6 +309,7 @@ private fun ClearCartDialogContent(
 private fun articlesLabel(count: Int): String {
     val lastTwo = count % 100
     val last = count % 10
+
     return when {
         lastTwo in 11..14 -> "$count artikala"
         last == 1 -> "$count artikl"
@@ -265,7 +319,10 @@ private fun articlesLabel(count: Int): String {
 }
 
 @Composable
-private fun CartItemCard(item: CartItem, onRemove: () -> Unit) {
+private fun CartItemCard(
+    item: CartItem,
+    onRemove: () -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -281,24 +338,30 @@ private fun CartItemCard(item: CartItem, onRemove: () -> Unit) {
                         fontWeight = FontWeight.SemiBold,
                         color = SecondaryText
                     )
+
                     Spacer(Modifier.height(4.dp))
+
                     Text(
                         text = item.name,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
+
                     Text(
                         text = "${formatPrice(item.unitPrice)} / kom",
                         fontSize = 13.sp,
                         color = SecondaryText
                     )
+
                     Spacer(Modifier.height(4.dp))
+
                     Text(
                         text = "Količina: ${item.quantity}",
                         fontSize = 14.sp,
                         color = SecondaryText
                     )
                 }
+
                 IconButton(
                     onClick = onRemove,
                     modifier = Modifier
@@ -327,13 +390,89 @@ private fun CartItemCard(item: CartItem, onRemove: () -> Unit) {
 }
 
 @Composable
+private fun CartSummary(cart: Cart) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Border)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            if (cart.items.isNotEmpty()) {
+                // The item lines scroll if the cart is long, so the total always stays visible.
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 120.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    cart.items.forEach { item ->
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "${item.name} · ${item.quantity} kom",
+                                fontSize = 14.sp,
+                                color = SecondaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            Spacer(Modifier.width(12.dp))
+
+                            Text(
+                                text = formatPrice(item.totalPrice),
+                                fontSize = 14.sp,
+                                color = SecondaryText
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(Border)
+                )
+
+                Spacer(Modifier.height(10.dp))
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Ukupno",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Text(
+                    text = formatPrice(cart.totalPrice),
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun CenteredContent(content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
             .padding(24.dp),
         contentAlignment = Alignment.Center
-    ) { content() }
+    ) {
+        content()
+    }
 }
 
 private val sampleCart = Cart(
@@ -348,7 +487,11 @@ private val sampleCart = Cart(
 @Composable
 private fun CartScreenPreview() {
     SevenPayTheme {
-        CartScreen(CartUiState.Success(sampleCart), onRetry = {}, onCheckout = {})
+        CartScreen(
+            CartUiState.Success(sampleCart),
+            onRetry = {},
+            onCheckout = {}
+        )
     }
 }
 
@@ -356,7 +499,13 @@ private fun CartScreenPreview() {
 @Composable
 private fun CartScreenEmptyPreview() {
     SevenPayTheme {
-        CartScreen(CartUiState.Success(Cart(items = emptyList(), totalPrice = 0)), onRetry = {}, onCheckout = {})
+        CartScreen(
+            CartUiState.Success(
+                Cart(items = emptyList(), totalPrice = 0)
+            ),
+            onRetry = {},
+            onCheckout = {}
+        )
     }
 }
 
@@ -364,7 +513,11 @@ private fun CartScreenEmptyPreview() {
 @Composable
 private fun CartScreenLoadingPreview() {
     SevenPayTheme {
-        CartScreen(CartUiState.Loading, onRetry = {}, onCheckout = {})
+        CartScreen(
+            CartUiState.Loading,
+            onRetry = {},
+            onCheckout = {}
+        )
     }
 }
 
@@ -373,7 +526,9 @@ private fun CartScreenLoadingPreview() {
 private fun CartScreenErrorPreview() {
     SevenPayTheme {
         CartScreen(
-            CartUiState.Error("Dohvat košarice nije uspio. Provjerite vezu i pokušajte ponovno."),
+            CartUiState.Error(
+                "Dohvat košarice nije uspio. Provjerite vezu i pokušajte ponovno."
+            ),
             onRetry = {},
             onCheckout = {}
         )
@@ -413,5 +568,25 @@ private fun ClearCartDialogPreview() {
                 onDismiss = {}
             )
         }
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CartScreenLargeTotalPreview() {
+    SevenPayTheme {
+        CartScreen(
+            CartUiState.Success(
+                Cart(
+                    items = listOf(
+                        CartItem(1, "S-020", "Velika narudžba", 10, 123456, 1234560),
+                        CartItem(2, "S-021", "Mala stavka", 1, 7, 7)
+                    ),
+                    totalPrice = 1234567
+                )
+            ),
+            onRetry = {},
+            onCheckout = {}
+        )
     }
 }
