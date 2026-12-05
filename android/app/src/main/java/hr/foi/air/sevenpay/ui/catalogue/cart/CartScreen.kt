@@ -137,9 +137,7 @@ fun CartScreen(
                     }
                 }
 
-                if (state.cart.items.isNotEmpty()) {
-                    CartSummary(cart = state.cart)
-                }
+                CartSummary(cart = state.cart)
             }
 
             is CartUiState.Error -> CenteredContent {
