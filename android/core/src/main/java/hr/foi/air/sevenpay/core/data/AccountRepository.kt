@@ -3,7 +3,6 @@ package hr.foi.air.sevenpay.core.data
 import com.google.gson.Gson
 import hr.foi.air.sevenpay.core.exception.CreateUserException
 import hr.foi.air.sevenpay.core.exception.InvalidCredentialsException
-import hr.foi.air.sevenpay.core.exception.UpdateRoleException
 import hr.foi.air.sevenpay.core.model.Role
 import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.core.network.AccountApi
@@ -11,8 +10,11 @@ import hr.foi.air.sevenpay.core.network.ApiFieldError
 import hr.foi.air.sevenpay.core.network.CreateUserRequest
 import hr.foi.air.sevenpay.core.network.LoginRequest
 import hr.foi.air.sevenpay.core.network.SessionManager
-import hr.foi.air.sevenpay.core.network.UpdateRoleRequest
 import retrofit2.HttpException
+import hr.foi.air.sevenpay.core.exception.OwnRoleChangeException
+import hr.foi.air.sevenpay.core.exception.RoleChangeForbiddenException
+import hr.foi.air.sevenpay.core.exception.UserNotFoundException
+import hr.foi.air.sevenpay.core.network.UpdateRoleRequest
 
 interface AccountRepository {
     suspend fun login(username: String, password: String): User
@@ -59,8 +61,10 @@ class NetworkAccountRepository(
         try {
             return api.updateRole(id, UpdateRoleRequest(role))
         } catch (e: HttpException) {
-            if (e.code() == 400 || e.code() == 403 || e.code() == 404 || e.code() == 409) {
-                throw UpdateRoleException(e.code())
+            when (e.code()) {
+                403 -> throw RoleChangeForbiddenException()
+                404 -> throw UserNotFoundException()
+                409 -> throw OwnRoleChangeException()
             }
             throw e
         }
