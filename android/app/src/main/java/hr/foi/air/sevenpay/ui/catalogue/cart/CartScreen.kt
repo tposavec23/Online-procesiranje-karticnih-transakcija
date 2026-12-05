@@ -380,45 +380,47 @@ private fun CartSummary(cart: Cart) {
         border = BorderStroke(1.dp, Border)
     ) {
         Column(Modifier.padding(16.dp)) {
-            // The item lines scroll if the cart is long, so the total always stays visible.
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 120.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                cart.items.forEach { item ->
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "${item.name} · ${item.quantity} kom",
-                            fontSize = 14.sp,
-                            color = SecondaryText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
+            if (cart.items.isNotEmpty()) {
+                // The item lines scroll if the cart is long, so the total always stays visible.
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 120.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    cart.items.forEach { item ->
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "${item.name} · ${item.quantity} kom",
+                                fontSize = 14.sp,
+                                color = SecondaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
 
-                        Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(12.dp))
 
-                        Text(
-                            text = formatPrice(item.totalPrice),
-                            fontSize = 14.sp,
-                            color = SecondaryText
-                        )
+                            Text(
+                                text = formatPrice(item.totalPrice),
+                                fontSize = 14.sp,
+                                color = SecondaryText
+                            )
+                        }
                     }
                 }
+
+                Spacer(Modifier.height(10.dp))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(Border)
+                )
+
+                Spacer(Modifier.height(10.dp))
             }
-
-            Spacer(Modifier.height(10.dp))
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Border)
-            )
-
-            Spacer(Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
