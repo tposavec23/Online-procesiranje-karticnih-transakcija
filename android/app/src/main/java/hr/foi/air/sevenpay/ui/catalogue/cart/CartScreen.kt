@@ -545,3 +545,22 @@ private fun ClearCartDialogPreview() {
         }
     }
 }
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CartScreenLargeTotalPreview() {
+    SevenPayTheme {
+        CartScreen(
+            CartUiState.Success(
+                Cart(
+                    items = listOf(
+                        CartItem(1, "S-020", "Velika narudžba", 10, 123456, 1234560),
+                        CartItem(2, "S-021", "Mala stavka", 1, 7, 7)
+                    ),
+                    totalPrice = 1234567
+                )
+            ),
+            onRetry = {}
+        )
+    }
+}
