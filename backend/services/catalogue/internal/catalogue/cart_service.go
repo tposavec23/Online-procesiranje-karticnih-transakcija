@@ -56,3 +56,12 @@ func (s *CartService) clearCart(ctx context.Context, userID int) (Cart, error) {
 	}
 	return s.fetchCart(ctx, userID)
 }
+
+// updateQuantity sets the quantity of an article in the user's cart and returns
+// the updated cart with recalculated totals.
+func (s *CartService) updateQuantity(ctx context.Context, userID, articleID, quantity int) (Cart, error) {
+	if err := s.repo.setQuantity(ctx, userID, articleID, quantity); err != nil {
+		return Cart{}, fmt.Errorf("update item quantity: %w", err)
+	}
+	return s.fetchCart(ctx, userID)
+}
