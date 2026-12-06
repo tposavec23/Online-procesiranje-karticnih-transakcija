@@ -121,3 +121,22 @@ func TestApprove(t *testing.T) {
 	_, err = repo.Approve(t.Context(), tx.ID)
 	require.Error(t, err, "only a pending transaction can be approved")
 }
+
+func TestDecline(t *testing.T) {
+	t.Parallel()
+
+	repo, pool := newRepository(t)
+	tx, _, err := repo.CreateOrGet(t.Context(), newPendingTransaction(t, pool))
+	require.NoError(t, err)
+	assert.Empty(t, tx.DeclineReason, "a pending transaction has no decline reason")
+
+	declined, err := repo.Decline(t.Context(), tx.ID, transaction.DeclineReasonIssuerDeclined)
+
+	require.NoError(t, err)
+	assert.Equal(t, tx.ID, declined.ID)
+	assert.Equal(t, transaction.StatusDeclined, declined.Status)
+	assert.Equal(t, transaction.DeclineReasonIssuerDeclined, declined.DeclineReason)
+
+	_, err = repo.Approve(t.Context(), tx.ID)
+	require.Error(t, err, "a declined transaction cannot be approved")
+}

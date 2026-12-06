@@ -13,7 +13,8 @@ import (
 	"sevenpay/backend/services/bank-simulator/internal/simulator"
 )
 
-// exampleSale is the sale from the specification's example.
+// exampleSale is the sale from the specification's example, with an expiry far in the future so the
+// simulator does not decline it as expired.
 func exampleSale() h2h.Sale {
 	return h2h.Sale{
 		PAN:      "3650788453316173",
@@ -21,7 +22,7 @@ func exampleSale() h2h.Sale {
 		STAN:     "000027",
 		Time:     "083022",
 		Date:     "1127",
-		Expiry:   "2705",
+		Expiry:   "4912",
 		RRN:      "12JSWD232L1F",
 		TID:      "TT000008",
 		MID:      "TMP000000000001",
@@ -72,6 +73,24 @@ func TestNewH2HServer_approvesSale(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, h2h.CodeApproved, resp.ResponseCode)
+	assert.Equal(t, sale, resp.Sale, "the response must repeat the request fields")
+}
+
+func TestNewH2HServer_declinesSale(t *testing.T) {
+	t.Parallel()
+
+	conn := connect(t, startServer(t))
+	sale := exampleSale()
+	sale.Amount = 10_001
+	msg, err := sale.Message()
+	require.NoError(t, err)
+
+	reply, err := conn.Send(msg)
+	require.NoError(t, err)
+	resp, err := h2h.ParseSaleResponse(reply)
+	require.NoError(t, err, "a declined response must be valid, so it must not hold an authorisation code")
+
+	assert.Equal(t, h2h.CodeInsufficientFunds, resp.ResponseCode)
 	assert.Equal(t, sale, resp.Sale, "the response must repeat the request fields")
 }
 

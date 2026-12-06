@@ -13,7 +13,8 @@ import (
 	"sevenpay/backend/services/transaction/internal/transaction"
 )
 
-const columns = `id, merchant_id, (amount * 100)::bigint, status, bank, card_last4, created_at, updated_at`
+const columns = `id, merchant_id, (amount * 100)::bigint, status, coalesce(decline_reason, ''), bank, card_last4,
+	created_at, updated_at`
 
 // TransactionRepository implements transaction.Repository. It is safe for concurrent use.
 type TransactionRepository struct {
@@ -75,9 +76,32 @@ func (r *TransactionRepository) Approve(ctx context.Context, id uuid.UUID) (tran
 	return tx, nil
 }
 
+// Decline implements transaction.Repository. It returns an error if the transaction is not pending.
+func (r *TransactionRepository) Decline(
+	ctx context.Context,
+	id uuid.UUID,
+	reason transaction.DeclineReason,
+) (transaction.Transaction, error) {
+	row := r.pool.QueryRow(ctx, `
+		UPDATE transaction.transactions SET status = 'declined', decline_reason = $2, updated_at = now()
+		WHERE id = $1 AND status = 'pending'
+		RETURNING `+columns,
+		id, reason)
+	tx, err := scanTransaction(row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return transaction.Transaction{}, fmt.Errorf("transaction %s is not pending", id)
+	}
+	if err != nil {
+		return transaction.Transaction{}, fmt.Errorf("update transaction %s: %w", id, err)
+	}
+
+	return tx, nil
+}
+
 func scanTransaction(row pgx.Row) (transaction.Transaction, error) {
 	var tx transaction.Transaction
-	err := row.Scan(&tx.ID, &tx.MerchantID, &tx.Amount, &tx.Status, &tx.Bank, &tx.CardLast4, &tx.CreatedAt, &tx.UpdatedAt)
+	err := row.Scan(&tx.ID, &tx.MerchantID, &tx.Amount, &tx.Status, &tx.DeclineReason, &tx.Bank, &tx.CardLast4,
+		&tx.CreatedAt, &tx.UpdatedAt)
 
 	return tx, err
 }

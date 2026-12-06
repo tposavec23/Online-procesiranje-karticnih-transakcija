@@ -90,6 +90,8 @@ func readResponse(resp *http.Response) error {
 		return fmt.Errorf("bank-communication answered %s: %s", resp.Status, body.Error)
 	case decodeErr != nil:
 		return fmt.Errorf("read authorization response: %w", decodeErr)
+	case body.Result == "declined":
+		return transaction.ErrBankDeclined
 	case body.Result != "approved":
 		return fmt.Errorf("unexpected authorization result %q", body.Result)
 	}

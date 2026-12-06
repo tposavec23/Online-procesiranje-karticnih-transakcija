@@ -82,10 +82,10 @@ func New(addr, tid, mid string, location *time.Location, logger *slog.Logger) (*
 	}, nil
 }
 
-// Authorize sends the request as a sale (1100) and returns the bank's approval (1110). It waits for
-// the response until the deadline of ctx. An invalid request returns an error wrapping
-// bank.ErrInvalidRequest; any other failure, including a payment that is not approved, is an error
-// too.
+// Authorize sends the request as a sale (1100) and returns the bank's decision (1110): only the
+// response code 00 approves the payment, any other code declines it. It waits for the response until
+// the deadline of ctx. An invalid request returns an error wrapping bank.ErrInvalidRequest; any other
+// error means no valid response arrived.
 func (c *Client) Authorize(ctx context.Context, req bank.Request) (bank.Response, error) {
 	now := time.Now().In(c.location)
 	sale := h2h.Sale{
@@ -127,12 +127,20 @@ func (c *Client) Authorize(ctx context.Context, req bank.Request) (bank.Response
 	if resp.RRN != sale.RRN {
 		return bank.Response{}, fmt.Errorf("h2h sale response has rrn %s, want %s", resp.RRN, sale.RRN)
 	}
-	if resp.ResponseCode != h2h.CodeApproved {
-		return bank.Response{}, fmt.Errorf("h2h sale %s: unexpected response code %q", sale.RRN, resp.ResponseCode)
+	switch resp.ResponseCode {
+	case h2h.CodeApproved:
+		c.logger.Info("h2h sale approved", "sale", resp)
+	case h2h.CodeDoNotHonor, h2h.CodeInsufficientFunds, h2h.CodeExpiredCard,
+		h2h.CodeExceedsAmountLimit, h2h.CodeExceedsFrequencyLimit:
+		c.logger.Info("h2h sale declined", "sale", resp)
+	default:
+		// Format error (30) or a code the specification does not list: nothing was charged, but one side has a bug.
+		c.logger.Warn("h2h sale declined with an unexpected response code", "sale", resp)
 	}
-	c.logger.Info("h2h sale approved", "sale", resp)
 
-	return bank.Response{ResponseCode: resp.ResponseCode, AuthCode: resp.AuthCode}, nil
+	isApproved := resp.ResponseCode == h2h.CodeApproved
+
+	return bank.Response{IsApproved: isApproved, ResponseCode: resp.ResponseCode, AuthCode: resp.AuthCode}, nil
 }
 
 // Close stops reconnecting and closes the connection, waiting for sales in progress. Errors while
