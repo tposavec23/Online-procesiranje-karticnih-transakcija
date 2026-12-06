@@ -162,3 +162,29 @@ func (r *CartRepository) clear(ctx context.Context, userID int) error {
 	}
 	return nil
 }
+
+// setQuantity sets the quantity of an article in the user's cart and refreshes
+// the cart's updated_at in the same statement. A user can only change items
+// in their own cart.
+func (r *CartRepository) setQuantity(ctx context.Context, userID, articleID, quantity int) error {
+	result, err := r.db.Exec(ctx, `
+		WITH updated AS (
+			UPDATE catalogue.cart_item AS ci
+			SET quantity = $3
+			FROM catalogue.cart AS c
+			WHERE ci.cart_id = c.cart_id
+			  AND c.user_id = $1
+			  AND ci.article_id = $2
+			RETURNING ci.cart_id
+		)
+		UPDATE catalogue.cart
+		SET updated_at = CURRENT_TIMESTAMP
+		WHERE cart_id IN (SELECT cart_id FROM updated)`, userID, articleID, quantity)
+	if err != nil {
+		return fmt.Errorf("update cart item: %w", err)
+	}
+	if result.RowsAffected() == 0 {
+		return errCartItemNotFound
+	}
+	return nil
+}
