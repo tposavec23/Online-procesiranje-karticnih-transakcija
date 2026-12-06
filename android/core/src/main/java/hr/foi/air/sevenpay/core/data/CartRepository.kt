@@ -6,6 +6,7 @@ import hr.foi.air.sevenpay.core.exception.OutOfStockException
 import hr.foi.air.sevenpay.core.model.Cart
 import hr.foi.air.sevenpay.core.network.AddToCartRequest
 import hr.foi.air.sevenpay.core.network.CartApi
+import hr.foi.air.sevenpay.core.network.UpdateQuantityRequest
 import retrofit2.HttpException
 
 interface CartRepository {
@@ -14,6 +15,7 @@ interface CartRepository {
     suspend fun removeFromCart(articleId : Int): Cart
     suspend fun clearCart() : Cart
 
+    suspend fun updateQuantity(articleId: Int, quantity: Int): Cart
 }
 
 class NetworkCartRepository(
@@ -42,4 +44,16 @@ class NetworkCartRepository(
         }
     }
     override suspend fun clearCart(): Cart = api.clearCart()
+
+    override suspend fun updateQuantity(articleId: Int, quantity: Int): Cart {
+        try {
+            return api.updateQuantity(articleId, UpdateQuantityRequest(quantity))
+        } catch (e: HttpException) {
+            when (e.code()) {
+                404 -> throw ArticleNotInCartException()
+                409 -> throw OutOfStockException()
+            }
+            throw e
+        }
+    }
 }
