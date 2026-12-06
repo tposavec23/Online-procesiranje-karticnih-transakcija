@@ -1,5 +1,6 @@
 // Package simulator simulates Bank 1. It accepts H2H (ISO 8583) connections from the
-// bank-communication service and answers each sale request (1100) with a sale response (1110).
+// bank-communication service and answers each sale request (1100) with a sale response (1110) that
+// approves or declines it by fixed rules.
 package simulator
 
 import (
@@ -9,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"time"
 
 	"github.com/moov-io/iso8583"
 	"github.com/moov-io/iso8583-connection"
@@ -17,9 +19,9 @@ import (
 	"sevenpay/backend/libs/h2h"
 )
 
-// NewH2HServer returns a server that answers every H2H sale request (1100) with an approved
-// sale response (1110); an invalid request gets no response. The caller starts it with Start
-// and stops it with Close.
+// NewH2HServer returns a server that answers every H2H sale request (1100) with a sale response
+// (1110) that approves or declines it (see authorize); an invalid request gets no response. The
+// caller starts it with Start and stops it with Close.
 func NewH2HServer(logger *slog.Logger) (*server.Server, error) {
 	srv := server.New(h2h.Spec, h2h.ReadLength, h2h.WriteLength,
 		connection.InboundMessageHandler(handleSale(logger)),
@@ -49,7 +51,11 @@ func handleSale(logger *slog.Logger) func(*connection.Connection, *iso8583.Messa
 			return
 		}
 
-		resp := h2h.SaleResponse{Sale: sale, AuthCode: newAuthCode(), ResponseCode: h2h.CodeApproved}
+		resp := h2h.SaleResponse{Sale: sale, ResponseCode: authorize(sale, time.Now())}
+		isApproved := resp.ResponseCode == h2h.CodeApproved
+		if isApproved {
+			resp.AuthCode = newAuthCode() // the specification sends it only for an approved sale
+		}
 		reply, err := resp.Message()
 		if err != nil {
 			logger.Error("build h2h sale response", "sale", sale, "error", err)
@@ -59,7 +65,11 @@ func handleSale(logger *slog.Logger) func(*connection.Connection, *iso8583.Messa
 			logger.Warn("send h2h sale response", "sale", resp, "error", err)
 			return
 		}
-		logger.Info("sale approved", "sale", resp)
+		if isApproved {
+			logger.Info("sale approved", "sale", resp)
+		} else {
+			logger.Info("sale declined", "sale", resp)
+		}
 	}
 }
 
