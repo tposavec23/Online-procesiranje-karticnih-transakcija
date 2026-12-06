@@ -25,6 +25,7 @@ func (h *CartHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /api/cart/items", h.tokens.Require(http.HandlerFunc(h.addItem)))
 	mux.Handle("DELETE /api/cart/items/{articleId}", h.tokens.Require(http.HandlerFunc(h.removeItem)))
 	mux.Handle("DELETE /api/cart", h.tokens.Require(http.HandlerFunc(h.clearCart)))
+	mux.Handle("PUT /api/cart/items/{articleId}", h.tokens.Require(http.HandlerFunc(h.updateItem)))
 }
 
 type addItemRequest struct {
@@ -121,4 +122,39 @@ func (h *CartHandler) clearCart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, cart)
+}
+
+type updateItemRequest struct {
+	Quantity int `json:"quantity"`
+}
+
+func (h *CartHandler) updateItem(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "missing or invalid token", http.StatusUnauthorized)
+		return
+	}
+
+	articleID, err := strconv.Atoi(r.PathValue("articleId"))
+	if err != nil || articleID < 1 {
+		http.Error(w, "invalid article id", http.StatusBadRequest)
+		return
+	}
+
+	var req updateItemRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+
+	cart, err := h.service.updateQuantity(r.Context(), user.ID, articleID, req.Quantity)
+	switch {
+	case errors.Is(err, errCartItemNotFound):
+		http.Error(w, "item is not in the cart", http.StatusNotFound)
+	case err != nil:
+		log.Printf("update cart item request: %v", err)
+		http.Error(w, "failed to update cart item", http.StatusInternalServerError)
+	default:
+		writeJSON(w, cart)
+	}
 }
