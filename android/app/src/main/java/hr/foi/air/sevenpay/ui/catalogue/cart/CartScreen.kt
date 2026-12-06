@@ -68,6 +68,7 @@ import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
 fun CartScreen(
     state: CartUiState,
     onRetry: () -> Unit,
+    onCheckout: () -> Unit,
     modifier: Modifier = Modifier,
     onRemoveItem: (CartItem) -> Unit = {},
     onClearCart: () -> Unit = {}
@@ -138,6 +139,10 @@ fun CartScreen(
                 }
 
                 CartSummary(cart = state.cart)
+
+                if (state.cart.items.isNotEmpty()) {
+                    CheckoutButton(onClick = onCheckout)
+                }
             }
 
             is CartUiState.Error -> CenteredContent {
@@ -175,6 +180,21 @@ fun CartScreen(
             },
             onDismiss = { showClearDialog = false }
         )
+    }
+}
+
+@Composable
+private fun CheckoutButton(onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp)
+            .height(52.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Raspberry, contentColor = Color.White)
+    ) {
+        Text("Nastavi na naplatu", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -469,7 +489,8 @@ private fun CartScreenPreview() {
     SevenPayTheme {
         CartScreen(
             CartUiState.Success(sampleCart),
-            onRetry = {}
+            onRetry = {},
+            onCheckout = {}
         )
     }
 }
@@ -482,7 +503,8 @@ private fun CartScreenEmptyPreview() {
             CartUiState.Success(
                 Cart(items = emptyList(), totalPrice = 0)
             ),
-            onRetry = {}
+            onRetry = {},
+            onCheckout = {}
         )
     }
 }
@@ -493,7 +515,8 @@ private fun CartScreenLoadingPreview() {
     SevenPayTheme {
         CartScreen(
             CartUiState.Loading,
-            onRetry = {}
+            onRetry = {},
+            onCheckout = {}
         )
     }
 }
@@ -506,7 +529,8 @@ private fun CartScreenErrorPreview() {
             CartUiState.Error(
                 "Dohvat košarice nije uspio. Provjerite vezu i pokušajte ponovno."
             ),
-            onRetry = {}
+            onRetry = {},
+            onCheckout = {}
         )
     }
 }
@@ -526,7 +550,8 @@ private fun CartScreenPriceFormatPreview() {
                     totalPrice = 3203
                 )
             ),
-            onRetry = {}
+            onRetry = {},
+            onCheckout = {}
         )
     }
 }
@@ -560,7 +585,8 @@ private fun CartScreenLargeTotalPreview() {
                     totalPrice = 1234567
                 )
             ),
-            onRetry = {}
+            onRetry = {},
+            onCheckout = {}
         )
     }
 }

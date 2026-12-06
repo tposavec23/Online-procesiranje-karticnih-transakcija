@@ -1,0 +1,14 @@
+package hr.foi.air.sevenpay.ui.payment
+
+import hr.foi.air.sevenpay.core.model.Transaction
+
+sealed interface PaymentUiState {
+    data class Form(val errorMessage: String?) : PaymentUiState
+
+    data class Processing(val cardLast4: String) : PaymentUiState
+
+    data class Approved(val transaction: Transaction, val cartCleared: Boolean) : PaymentUiState
+
+    // The bank did not confirm the charge, or the answer did not arrive, so the customer may have been charged.
+    data class Unknown(val cardLast4: String) : PaymentUiState
+}

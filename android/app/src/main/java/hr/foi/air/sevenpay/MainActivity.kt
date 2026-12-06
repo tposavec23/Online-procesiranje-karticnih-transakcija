@@ -30,13 +30,16 @@ import hr.foi.air.sevenpay.navigation.MerchantTab
 import hr.foi.air.sevenpay.ui.admin.users.UserListScreen
 import hr.foi.air.sevenpay.ui.admin.users.UserListViewModel
 import hr.foi.air.sevenpay.ui.catalogue.cart.CartScreen
+import hr.foi.air.sevenpay.ui.catalogue.cart.CartUiState
 import hr.foi.air.sevenpay.ui.catalogue.cart.CartViewModel
 import hr.foi.air.sevenpay.ui.catalogue.detail.ArticleDetailRoute
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueScreen
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueViewModel
 import hr.foi.air.sevenpay.ui.login.LoginScreen
 import hr.foi.air.sevenpay.ui.login.LoginViewModel
+import hr.foi.air.sevenpay.ui.payment.PaymentRoute
 import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
+import hr.foi.air.sevenpay.core.model.Article
 import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.ui.account.AccountScreen
 import hr.foi.air.sevenpay.ui.admin.users.CreateUserScreen
@@ -44,6 +47,7 @@ import hr.foi.air.sevenpay.ui.admin.users.CreateUserViewModel
 import hr.foi.air.sevenpay.ui.admin.users.EditUserScreen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
 import hr.foi.air.sevenpay.ui.admin.users.EditUserViewModel
 
 class MainActivity : ComponentActivity() {
@@ -83,11 +87,25 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
     var selectedArticleId by rememberSaveable {
         mutableStateOf<Int?>(null)
     }
+    // One id per payment, so every payment gets its own PaymentViewModel.
+    var checkoutId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val cartViewModel: CartViewModel = viewModel(
         key = "cart-${user.id}",
         factory = CartViewModel.Factory
     )
+    val cartState by cartViewModel.state.collectAsStateWithLifecycle()
+    // The cart is reloaded only when the payment is finished, so the payment stays on screen after it empties the cart.
+    val checkoutCart = (cartState as? CartUiState.Success)?.cart?.takeIf { checkoutId != null && it.items.isNotEmpty() }
+    val showsPayment = selectedTab == MerchantTab.CART && checkoutCart != null
+    val finishCheckout = {
+        checkoutId = null
+        cartViewModel.loadCart()
+    }
+    val addToCart = { article: Article, quantity: Int ->
+        checkoutId = null
+        cartViewModel.addToCart(article, quantity)
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -103,13 +121,16 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
         modifier = Modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            BottomNavigationBar(
-                selectedTab = selectedTab,
-                onTabSelected = {
-                    selectedTab = it
-                    selectedArticleId = null
-                }
-            )
+            // Hidden during the payment, so the cart cannot change while it is charged.
+            if (!showsPayment) {
+                BottomNavigationBar(
+                    selectedTab = selectedTab,
+                    onTabSelected = {
+                        selectedTab = it
+                        selectedArticleId = null
+                    }
+                )
+            }
         }
     ) { innerPadding ->
         Box(
@@ -126,9 +147,7 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                         ArticleDetailRoute(
                             articleId = articleId,
                             onBack = { selectedArticleId = null },
-                            onAddToCart = { article, quantity ->
-                                cartViewModel.addToCart(article, quantity)
-                            }
+                            onAddToCart = addToCart
                         )
                     } else {
                         val catalogueViewModel: CatalogueViewModel = viewModel(factory = CatalogueViewModel.Factory)
@@ -145,21 +164,32 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             onLoadMore = {
                                 catalogueViewModel.loadMore()
                             },
-                            onAddToCart = { article ->
-                                cartViewModel.addToCart(article, 1)
-                            }
+                            onAddToCart = { article -> addToCart(article, 1) }
                         )
                     }
                 }
                 MerchantTab.CART -> {
-                    val cartState by cartViewModel.state.collectAsStateWithLifecycle()
+                    val id = checkoutId
 
-                    CartScreen(
-                        state = cartState,
-                        onRetry = cartViewModel::loadCart,
-                        onRemoveItem = cartViewModel::removeFromCart,
-                        onClearCart = cartViewModel::clearCart
-                    )
+                    if (id != null && checkoutCart != null) {
+                        PaymentRoute(
+                            checkoutId = id,
+                            cart = checkoutCart,
+                            onBack = finishCheckout,
+                            onNewSale = {
+                                finishCheckout()
+                                selectedTab = MerchantTab.ARTICLES
+                            }
+                        )
+                    } else {
+                        CartScreen(
+                            state = cartState,
+                            onRetry = cartViewModel::loadCart,
+                            onCheckout = { checkoutId = UUID.randomUUID().toString() },
+                            onRemoveItem = cartViewModel::removeFromCart,
+                            onClearCart = cartViewModel::clearCart
+                        )
+                    }
                 }
                 MerchantTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)
                 MerchantTab.TRANSACTIONS -> Text(selectedTab.title)
