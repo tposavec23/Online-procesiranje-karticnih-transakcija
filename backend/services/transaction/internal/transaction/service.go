@@ -13,9 +13,9 @@ const (
 	storeTimeout = 2 * time.Second
 	// bankTimeout is the deadline of a call to the bank-communication service, which waits up to 5 s for the bank.
 	bankTimeout = 8 * time.Second
-	// approveTimeout is the deadline of saving an approval. It is separate from bankTimeout, so a late approval is
-	// still saved.
-	approveTimeout = 5 * time.Second
+	// resultTimeout is the deadline of saving the bank's decision. It is separate from bankTimeout, so a late
+	// decision is still saved.
+	resultTimeout = 5 * time.Second
 )
 
 // Authorization is a payment the bank is asked to authorize.
@@ -26,8 +26,9 @@ type Authorization struct {
 }
 
 // Authorizer asks a bank to authorize a payment. Authorize returns nil when the bank approves, an error wrapping
-// ErrBankInvalidRequest when the bank does not accept the format of the request, and any other error when the bank
-// could not be reached or did not approve. It must be safe for concurrent use.
+// ErrBankDeclined when the bank declines, an error wrapping ErrBankInvalidRequest when the bank does not accept the
+// format of the request, and any other error when the bank could not be reached or did not give a valid answer. It
+// must be safe for concurrent use.
 type Authorizer interface {
 	Authorize(ctx context.Context, a Authorization) error
 }
@@ -51,9 +52,10 @@ func NewService(repo Repository, authorizer Authorizer) *Service {
 	return &Service{repo: repo, authorizer: authorizer}
 }
 
-// Charge stores the charge as a pending transaction, asks the bank to authorize it and sets it to approved. If a
-// transaction with the same idempotency key is already stored, it is returned and the bank is not asked again;
-// created reports whether the transaction was stored now.
+// Charge stores the charge as a pending transaction, asks the bank to authorize it and sets it to approved or, when
+// the bank declines, to declined; a declined charge is not an error. If a transaction with the same idempotency key
+// is already stored, it is returned and the bank is not asked again; created reports whether the transaction was
+// stored now.
 //
 // Errors: a *ValidationError for invalid items; ErrBankInvalidRequest or ErrBankFailed, after which the transaction
 // stays pending; any other error comes from the repository.
@@ -85,22 +87,25 @@ func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction
 	defer cancelBank()
 
 	err = s.authorizer.Authorize(bankCtx, Authorization{Card: req.Card, Amount: total, Items: req.Items})
-	if errors.Is(err, ErrBankInvalidRequest) {
-		return Transaction{}, false, fmt.Errorf("authorize transaction %s: %w", tx.ID, err)
-	}
-	if err != nil {
-		return Transaction{}, false, fmt.Errorf("authorize transaction %s: %w: %w", tx.ID, ErrBankFailed, err)
-	}
+
+	resultCtx, cancelResult := context.WithTimeout(context.WithoutCancel(ctx), resultTimeout)
+	defer cancelResult()
 
 	// Known limitation, out of this project's scope: if saving fails after the bank has approved, the card is charged
 	// but the transaction stays pending.
-	approveCtx, cancelApprove := context.WithTimeout(context.WithoutCancel(ctx), approveTimeout)
-	defer cancelApprove()
-
-	approved, err := s.repo.Approve(approveCtx, tx.ID)
+	switch {
+	case err == nil:
+		tx, err = s.repo.Approve(resultCtx, tx.ID)
+	case errors.Is(err, ErrBankDeclined):
+		tx, err = s.repo.Decline(resultCtx, tx.ID, DeclineReasonIssuerDeclined)
+	case errors.Is(err, ErrBankInvalidRequest):
+		return Transaction{}, false, fmt.Errorf("authorize transaction %s: %w", tx.ID, err)
+	default:
+		return Transaction{}, false, fmt.Errorf("authorize transaction %s: %w: %w", tx.ID, ErrBankFailed, err)
+	}
 	if err != nil {
-		return Transaction{}, false, fmt.Errorf("approve transaction: %w", err)
+		return Transaction{}, false, fmt.Errorf("save bank decision: %w", err)
 	}
 
-	return approved, true, nil
+	return tx, true, nil
 }

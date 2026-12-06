@@ -15,26 +15,28 @@ import (
 const maxBodyBytes = 8 * 1024
 
 type transactionResponse struct {
-	ID         uuid.UUID `json:"id"`
-	MerchantID int       `json:"merchantId"`
-	Amount     int64     `json:"amount"`
-	Status     string    `json:"status"`
-	Bank       string    `json:"bank"`
-	CardLast4  string    `json:"cardLast4"`
-	CreatedAt  time.Time `json:"createdAt"`
-	UpdatedAt  time.Time `json:"updatedAt"`
+	ID            uuid.UUID `json:"id"`
+	MerchantID    int       `json:"merchantId"`
+	Amount        int64     `json:"amount"`
+	Status        string    `json:"status"`
+	DeclineReason string    `json:"declineReason,omitempty"`
+	Bank          string    `json:"bank"`
+	CardLast4     string    `json:"cardLast4"`
+	CreatedAt     time.Time `json:"createdAt"`
+	UpdatedAt     time.Time `json:"updatedAt"`
 }
 
 func toResponse(tx transaction.Transaction) transactionResponse {
 	return transactionResponse{
-		ID:         tx.ID,
-		MerchantID: tx.MerchantID,
-		Amount:     int64(tx.Amount),
-		Status:     string(tx.Status),
-		Bank:       string(tx.Bank),
-		CardLast4:  tx.CardLast4,
-		CreatedAt:  tx.CreatedAt,
-		UpdatedAt:  tx.UpdatedAt,
+		ID:            tx.ID,
+		MerchantID:    tx.MerchantID,
+		Amount:        int64(tx.Amount),
+		Status:        string(tx.Status),
+		DeclineReason: string(tx.DeclineReason),
+		Bank:          string(tx.Bank),
+		CardLast4:     tx.CardLast4,
+		CreatedAt:     tx.CreatedAt,
+		UpdatedAt:     tx.UpdatedAt,
 	}
 }
 

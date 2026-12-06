@@ -52,9 +52,26 @@ func (r *memoryRepository) CreateOrGet(
 }
 
 func (r *memoryRepository) Approve(_ context.Context, id uuid.UUID) (transaction.Transaction, error) {
+	return r.saveResult(id, transaction.StatusApproved, "")
+}
+
+func (r *memoryRepository) Decline(
+	_ context.Context,
+	id uuid.UUID,
+	reason transaction.DeclineReason,
+) (transaction.Transaction, error) {
+	return r.saveResult(id, transaction.StatusDeclined, reason)
+}
+
+func (r *memoryRepository) saveResult(
+	id uuid.UUID,
+	status transaction.Status,
+	reason transaction.DeclineReason,
+) (transaction.Transaction, error) {
 	for key, tx := range r.byKey {
 		if tx.ID == id {
-			tx.Status = transaction.StatusApproved
+			tx.Status = status
+			tx.DeclineReason = reason
 			r.byKey[key] = tx
 			return tx, nil
 		}
@@ -133,6 +150,24 @@ func TestCharge_created(t *testing.T) {
 	assert.Equal(t, "6173", got.CardLast4)
 	assert.Equal(t, "/api/transactions/"+got.ID, rec.Header().Get("Location"))
 	assert.NotContains(t, rec.Body.String(), "3650788453316173")
+	assert.NotContains(t, rec.Body.String(), "declineReason", "only a declined transaction has a decline reason")
+}
+
+func TestCharge_declined(t *testing.T) {
+	t.Parallel()
+
+	a := newAPI(t, func(context.Context, transaction.Authorization) error { return transaction.ErrBankDeclined })
+
+	rec := a.charge(t, merchant, uuid.New().String(), validBody)
+
+	require.Equal(t, http.StatusCreated, rec.Code)
+	var got struct {
+		Status        string `json:"status"`
+		DeclineReason string `json:"declineReason"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
+	assert.Equal(t, "declined", got.Status)
+	assert.Equal(t, "issuer_declined", got.DeclineReason)
 }
 
 func TestCharge_sameKey(t *testing.T) {

@@ -43,12 +43,30 @@ func (r *fakeRepository) CreateOrGet(
 }
 
 func (r *fakeRepository) Approve(ctx context.Context, id uuid.UUID) (transaction.Transaction, error) {
+	return r.saveResult(ctx, id, transaction.StatusApproved, "")
+}
+
+func (r *fakeRepository) Decline(
+	ctx context.Context,
+	id uuid.UUID,
+	reason transaction.DeclineReason,
+) (transaction.Transaction, error) {
+	return r.saveResult(ctx, id, transaction.StatusDeclined, reason)
+}
+
+func (r *fakeRepository) saveResult(
+	ctx context.Context,
+	id uuid.UUID,
+	status transaction.Status,
+	reason transaction.DeclineReason,
+) (transaction.Transaction, error) {
 	if err := ctx.Err(); err != nil {
 		return transaction.Transaction{}, err
 	}
 	for key, tx := range r.byKey {
 		if tx.ID == id {
-			tx.Status = transaction.StatusApproved
+			tx.Status = status
+			tx.DeclineReason = reason
 			r.byKey[key] = tx
 			return tx, nil
 		}
@@ -107,6 +125,22 @@ func TestCharge_approved(t *testing.T) {
 	assert.Equal(t, transaction.Amount(1299), got.Amount)
 	assert.Equal(t, req.Items, got.Items)
 	assert.WithinDuration(t, time.Now().Add(8*time.Second), deadline, time.Second, "the bank call must have a deadline")
+}
+
+func TestCharge_declined(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeRepository()
+	authorizer := authorizerFunc(func(context.Context, transaction.Authorization) error {
+		return transaction.ErrBankDeclined
+	})
+
+	tx, created, err := transaction.NewService(repo, authorizer).Charge(t.Context(), exampleRequest(t))
+
+	require.NoError(t, err, "a declined charge is a result, not an error")
+	assert.True(t, created)
+	assert.Equal(t, transaction.StatusDeclined, tx.Status)
+	assert.Equal(t, transaction.DeclineReasonIssuerDeclined, tx.DeclineReason)
 }
 
 func TestCharge_sameKey(t *testing.T) {

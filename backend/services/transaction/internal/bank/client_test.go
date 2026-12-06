@@ -67,6 +67,16 @@ func TestAuthorize_approved(t *testing.T) {
 		{"code":"123456-7890","unitPrice":400,"quantity":3},{"code":"AFF-32-423","unitPrice":99,"quantity":1}]}`, *received)
 }
 
+func TestAuthorize_declined(t *testing.T) {
+	t.Parallel()
+
+	client, _ := startBankCommunication(t, http.StatusOK, `{"result":"declined","responseCode":"51"}`)
+
+	err := client.Authorize(t.Context(), exampleAuthorization(t))
+
+	require.ErrorIs(t, err, transaction.ErrBankDeclined)
+}
+
 func TestAuthorize_errors(t *testing.T) {
 	t.Parallel()
 
@@ -84,7 +94,7 @@ func TestAuthorize_errors(t *testing.T) {
 		},
 		{name: "rejected without a json body", status: http.StatusBadRequest, body: "Bad Request", wantInvalidRequest: true},
 		{name: "bank failed", status: http.StatusBadGateway, body: `{"error":"bank request failed"}`},
-		{name: "not approved", status: http.StatusOK, body: `{"result":"declined"}`},
+		{name: "unknown result", status: http.StatusOK, body: `{"result":"maybe"}`},
 		{name: "not json", status: http.StatusOK, body: `ok`},
 	}
 	for _, tc := range tests {
@@ -97,6 +107,8 @@ func TestAuthorize_errors(t *testing.T) {
 
 			require.Error(t, err)
 			assert.Equal(t, tc.wantInvalidRequest, errors.Is(err, transaction.ErrBankInvalidRequest))
+			// A failure must never look like a decline: the charge would be final, though the bank may have charged.
+			assert.NotErrorIs(t, err, transaction.ErrBankDeclined)
 		})
 	}
 }
