@@ -151,6 +151,8 @@ func (h *CartHandler) updateItem(w http.ResponseWriter, r *http.Request) {
 
 	cart, err := h.service.updateQuantity(r.Context(), user.ID, articleID, req.Quantity)
 	switch {
+	case errors.Is(err, errStockExceeded):
+		http.Error(w, "requested quantity exceeds available stock", http.StatusConflict)
 	case errors.Is(err, errCartItemNotFound):
 		http.Error(w, "item is not in the cart", http.StatusNotFound)
 	case err != nil:
