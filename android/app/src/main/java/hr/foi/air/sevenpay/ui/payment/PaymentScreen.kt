@@ -34,11 +34,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.WindowInsetsRulers
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hr.foi.air.sevenpay.ui.catalogue.formatPrice
 import hr.foi.air.sevenpay.ui.theme.Border
+import hr.foi.air.sevenpay.ui.theme.DeactivatedRed
 import hr.foi.air.sevenpay.ui.theme.PrimaryText
 import hr.foi.air.sevenpay.ui.theme.Raspberry
 import hr.foi.air.sevenpay.ui.theme.SecondaryText
@@ -52,6 +54,7 @@ fun PaymentScreen(
     selectedName: String?,
     onSelectInput: (String) -> Unit,
     canPay: Boolean,
+    errorMessage: String?,
     onPay: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -112,6 +115,17 @@ fun PaymentScreen(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            errorMessage?.let {
+                Text(
+                    text = it,
+                    color = DeactivatedRed,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                )
+            }
             Button(
                 onClick = onPay,
                 enabled = canPay,
@@ -192,6 +206,7 @@ private fun PaymentScreenPreview() {
             selectedName = "Ručni unos",
             onSelectInput = {},
             canPay = false,
+            errorMessage = null,
             onPay = {},
             onBack = {}
         ) {
