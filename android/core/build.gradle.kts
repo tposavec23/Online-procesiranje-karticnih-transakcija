@@ -11,6 +11,7 @@ plugins {
 // for example to run the app on a phone on the same network as the computer:
 //   CATALOGUE_BASE_URL=http://192.168.1.10:8081/
 //   ACCOUNT_BASE_URL=http://192.168.1.10:8082/
+//   TRANSACTION_BASE_URL=http://192.168.1.10:8083/
 // Without these keys the defaults below are used (10.0.2.2 is this computer as seen from the emulator).
 // Every address must end with "/".
 val localProperties = providers.fileContents(
@@ -34,6 +35,7 @@ android {
 
         buildConfigField("String", "CATALOGUE_BASE_URL", "\"${backendUrl("CATALOGUE_BASE_URL", "http://10.0.2.2:8081/")}\"")
         buildConfigField("String", "ACCOUNT_BASE_URL", "\"${backendUrl("ACCOUNT_BASE_URL", "http://10.0.2.2:8082/")}\"")
+        buildConfigField("String", "TRANSACTION_BASE_URL", "\"${backendUrl("TRANSACTION_BASE_URL", "http://10.0.2.2:8083/")}\"")
     }
     // Debug and release builds currently use the same addresses.
     // Once the 7Pay production server is set up, give the release build its addresses here
