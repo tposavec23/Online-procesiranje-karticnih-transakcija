@@ -36,6 +36,8 @@ class CartViewModel(
     private var isRemoving = false
     private var isClearing = false
 
+    private var isUpdating = false
+
     init {
         loadCart()
     }
@@ -126,6 +128,33 @@ class CartViewModel(
                 isClearing = false
             }
             _messages.send(message)
+        }
+    }
+
+    fun changeQuantity(item: CartItem, quantity: Int) {
+        if (quantity < 1 || isUpdating) return
+        isUpdating = true
+
+        viewModelScope.launch {
+            val message = try {
+                // The server returns the updated cart with recalculated totals.
+                val cart = cartRepository.updateQuantity(item.articleId, quantity)
+                _state.value = CartUiState.Success(cart)
+                null
+            } catch (e: ArticleNotInCartException) {
+                // The item is already gone on the server, so show the real cart.
+                loadCart()
+                "Artikl više nije u košarici."
+            } catch (e: OutOfStockException) {
+                "Nema dovoljno artikala na zalihi."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "Promjena količine nije uspjela. Provjerite vezu i pokušajte ponovno."
+            } finally {
+                isUpdating = false
+            }
+            message?.let { _messages.send(it) }
         }
     }
     companion object {

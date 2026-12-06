@@ -1,8 +1,8 @@
-
 package hr.foi.air.sevenpay.ui.catalogue.cart
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +22,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,6 +32,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -71,7 +74,8 @@ fun CartScreen(
     onCheckout: () -> Unit,
     modifier: Modifier = Modifier,
     onRemoveItem: (CartItem) -> Unit = {},
-    onClearCart: () -> Unit = {}
+    onClearCart: () -> Unit = {},
+    onChangeQuantity: (CartItem, Int) -> Unit = { _, _ -> }
 ) {
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -131,7 +135,8 @@ fun CartScreen(
                             items(state.cart.items, key = { it.articleId }) { item ->
                                 CartItemCard(
                                     item = item,
-                                    onRemove = { onRemoveItem(item) }
+                                    onRemove = { onRemoveItem(item) },
+                                    onQuantityChange = { quantity -> onChangeQuantity(item, quantity) }
                                 )
                             }
                         }
@@ -321,7 +326,8 @@ private fun articlesLabel(count: Int): String {
 @Composable
 private fun CartItemCard(
     item: CartItem,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onQuantityChange: (Int) -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -352,14 +358,6 @@ private fun CartItemCard(
                         fontSize = 13.sp,
                         color = SecondaryText
                     )
-
-                    Spacer(Modifier.height(4.dp))
-
-                    Text(
-                        text = "Količina: ${item.quantity}",
-                        fontSize = 14.sp,
-                        color = SecondaryText
-                    )
                 }
 
                 IconButton(
@@ -376,15 +374,61 @@ private fun CartItemCard(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
 
-            Text(
-                text = formatPrice(item.totalPrice),
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.End,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                QuantityStepper(
+                    quantity = item.quantity,
+                    onQuantityChange = onQuantityChange
+                )
+
+                Spacer(Modifier.weight(1f))
+
+                Text(
+                    text = formatPrice(item.totalPrice),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuantityStepper(
+    quantity: Int,
+    onQuantityChange: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .background(Color.White, RoundedCornerShape(12.dp))
+            .border(1.dp, Border, RoundedCornerShape(12.dp)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(
+            onClick = { onQuantityChange(quantity - 1) },
+            enabled = quantity > 1,
+            colors = IconButtonDefaults.iconButtonColors(contentColor = Raspberry)
+        ) {
+            Icon(Icons.Filled.Remove, contentDescription = "Smanji količinu")
+        }
+
+        Text(
+            text = quantity.toString(),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.width(32.dp)
+        )
+
+        IconButton(
+            onClick = { onQuantityChange(quantity + 1) },
+            colors = IconButtonDefaults.iconButtonColors(contentColor = Raspberry)
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = "Povećaj količinu")
         }
     }
 }
@@ -556,21 +600,6 @@ private fun CartScreenPriceFormatPreview() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF8A7A78)
-@Composable
-private fun ClearCartDialogPreview() {
-    SevenPayTheme {
-        Box(Modifier.padding(24.dp)) {
-            ClearCartDialogContent(
-                itemCount = 3,
-                totalPrice = 820,
-                onConfirm = {},
-                onDismiss = {}
-            )
-        }
-    }
-}
-
 @Preview(showBackground = true, heightDp = 800)
 @Composable
 private fun CartScreenLargeTotalPreview() {
@@ -588,5 +617,20 @@ private fun CartScreenLargeTotalPreview() {
             onRetry = {},
             onCheckout = {}
         )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF8A7A78)
+@Composable
+private fun ClearCartDialogPreview() {
+    SevenPayTheme {
+        Box(Modifier.padding(24.dp)) {
+            ClearCartDialogContent(
+                itemCount = 3,
+                totalPrice = 820,
+                onConfirm = {},
+                onDismiss = {}
+            )
+        }
     }
 }
