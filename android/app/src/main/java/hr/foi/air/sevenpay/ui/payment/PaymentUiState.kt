@@ -9,6 +9,8 @@ sealed interface PaymentUiState {
 
     data class Approved(val transaction: Transaction, val cartCleared: Boolean) : PaymentUiState
 
+    data class Declined(val transaction: Transaction) : PaymentUiState
+
     // The bank did not confirm the charge, or the answer did not arrive, so the customer may have been charged.
     data class Unknown(val cardLast4: String) : PaymentUiState
 }

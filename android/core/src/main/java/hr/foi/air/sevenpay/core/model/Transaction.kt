@@ -19,5 +19,8 @@ enum class TransactionStatus {
     PENDING,
 
     @SerializedName("approved")
-    APPROVED
+    APPROVED,
+
+    @SerializedName("declined")
+    DECLINED
 }

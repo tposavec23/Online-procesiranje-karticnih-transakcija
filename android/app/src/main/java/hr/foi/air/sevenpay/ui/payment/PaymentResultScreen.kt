@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.QuestionMark
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,8 +43,10 @@ import hr.foi.air.sevenpay.core.model.Transaction
 import hr.foi.air.sevenpay.core.model.TransactionStatus
 import hr.foi.air.sevenpay.ui.catalogue.formatPrice
 import hr.foi.air.sevenpay.ui.theme.Border
+import hr.foi.air.sevenpay.ui.theme.DeactivatedRed
 import hr.foi.air.sevenpay.ui.theme.InStockBackground
 import hr.foi.air.sevenpay.ui.theme.InStockText
+import hr.foi.air.sevenpay.ui.theme.LightRose
 import hr.foi.air.sevenpay.ui.theme.LowStockBackground
 import hr.foi.air.sevenpay.ui.theme.LowStockText
 import hr.foi.air.sevenpay.ui.theme.PrimaryText
@@ -78,16 +81,31 @@ fun PaymentApproved(
         badge = { OutcomeIcon(Icons.Rounded.Check, tint = InStockText, background = InStockBackground) },
         title = "Plaćanje je odobreno",
         message = "Kupac je platio. Transakcija je spremljena.",
-        rows = listOf(
-            "Iznos" to formatPrice(transaction.amount),
-            "Status" to "Odobrena",
-            "Datum i vrijeme" to formatDateTime(transaction.createdAt),
-            "Kartica" to maskedCard(transaction.cardLast4)
-        ),
+        rows = transactionRows(transaction, status = "Odobrena"),
         warning = if (cartCleared) null else "Košarica nije ispražnjena. Isprazni je prije nove prodaje.",
         modifier = modifier
     ) {
         PrimaryButton(text = "Nova prodaja", onClick = onNewSale)
+    }
+}
+
+@Composable
+fun PaymentDeclined(
+    transaction: Transaction,
+    onTryAnotherCard: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    PaymentOutcome(
+        badge = { OutcomeIcon(Icons.Rounded.Close, tint = DeactivatedRed, background = LightRose) },
+        title = "Plaćanje je odbijeno",
+        message = "Banka je odbila plaćanje. Kupac nije platio.",
+        rows = transactionRows(transaction, status = "Odbijena"),
+        modifier = modifier
+    ) {
+        PrimaryButton(text = "Pokušaj drugom karticom", onClick = onTryAnotherCard)
+        Spacer(Modifier.height(8.dp))
+        SecondaryButton(text = "Natrag u košaricu", onClick = onBack)
     }
 }
 
@@ -110,9 +128,7 @@ fun PaymentUnknown(
     ) {
         PrimaryButton(text = "Pokušaj ponovno", onClick = onRetry)
         Spacer(Modifier.height(8.dp))
-        TextButton(onClick = onCancel) {
-            Text("Odustani", color = Raspberry, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        }
+        SecondaryButton(text = "Odustani", onClick = onCancel)
     }
 }
 
@@ -210,6 +226,20 @@ private fun PrimaryButton(text: String, onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun SecondaryButton(text: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Text(text, color = Raspberry, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+private fun transactionRows(transaction: Transaction, status: String): List<Pair<String, String>> = listOf(
+    "Iznos" to formatPrice(transaction.amount),
+    "Status" to status,
+    "Datum i vrijeme" to formatDateTime(transaction.createdAt),
+    "Kartica" to maskedCard(transaction.cardLast4)
+)
+
 private fun maskedCard(last4: String): String = "**** $last4"
 
 private val dateTimeFormat = DateTimeFormatter.ofPattern("dd.MM.yyyy. HH:mm")
@@ -246,6 +276,18 @@ private fun PaymentProcessingPreview() {
 private fun PaymentApprovedPreview() {
     SevenPayTheme {
         PaymentApproved(transaction = sampleTransaction, cartCleared = true, onNewSale = {})
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFFF8F2, heightDp = 800)
+@Composable
+private fun PaymentDeclinedPreview() {
+    SevenPayTheme {
+        PaymentDeclined(
+            transaction = sampleTransaction.copy(status = TransactionStatus.DECLINED, cardLast4 = "0002"),
+            onTryAnotherCard = {},
+            onBack = {}
+        )
     }
 }
 

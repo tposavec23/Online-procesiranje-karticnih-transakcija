@@ -68,6 +68,10 @@ class PaymentViewModel(
         send(key, card)
     }
 
+    fun tryAnotherCard() {
+        if (_state.value is PaymentUiState.Declined) _state.value = PaymentUiState.Form(errorMessage = null)
+    }
+
     fun leave() {
         unresolvedCard = null
     }
@@ -87,6 +91,12 @@ class PaymentViewModel(
                         // payment returns this approved transaction instead of charging again.
                         unresolvedCard = null
                         PaymentUiState.Approved(transaction, cartCleared = clearCart())
+                    }
+                    TransactionStatus.DECLINED -> {
+                        // A final answer: nothing was charged, so the next attempt gets a new key.
+                        idempotencyKey = null
+                        unresolvedCard = null
+                        PaymentUiState.Declined(transaction)
                     }
                     TransactionStatus.PENDING, null -> PaymentUiState.Unknown(cardLast4)
                 }
