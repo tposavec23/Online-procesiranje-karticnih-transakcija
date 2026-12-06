@@ -98,6 +98,8 @@ func (h *CartHandler) removeItem(w http.ResponseWriter, r *http.Request) {
 
 	cart, err := h.service.removeItem(r.Context(), user.ID, articleID)
 	switch {
+	case errors.Is(err, errInvalidQuantity):
+		http.Error(w, "invalid quantity", http.StatusBadRequest)
 	case errors.Is(err, errCartItemNotFound):
 		http.Error(w, "item is not in the cart", http.StatusNotFound)
 	case err != nil:
