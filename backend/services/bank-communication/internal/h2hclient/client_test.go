@@ -105,7 +105,7 @@ func TestAuthorize_approved(t *testing.T) {
 	resp, err := authorize(t, client, exampleRequest())
 
 	require.NoError(t, err)
-	assert.Equal(t, bank.Response{ResponseCode: "00", AuthCode: "AB12CD"}, resp)
+	assert.Equal(t, bank.Response{IsApproved: true, ResponseCode: "00", AuthCode: "AB12CD"}, resp)
 	sale := <-received
 	assert.Equal(t, "3650788453316173", sale.PAN)
 	assert.Equal(t, "2705", sale.Expiry)
@@ -117,6 +117,27 @@ func TestAuthorize_approved(t *testing.T) {
 	assert.Equal(t, tid, sale.TID)
 	assert.Equal(t, mid, sale.MID)
 	assert.Equal(t, int64(h2h.CurrencyEUR), sale.Currency)
+}
+
+func TestAuthorize_declined(t *testing.T) {
+	t.Parallel()
+
+	// 51 is a decline of the specification; 30 is a format error, which is declined too.
+	for _, code := range []string{h2h.CodeInsufficientFunds, h2h.CodeFormatError} {
+		t.Run(code, func(t *testing.T) {
+			t.Parallel()
+
+			addr, _ := startBank(t, func(sale h2h.Sale) h2h.SaleResponse {
+				return h2h.SaleResponse{Sale: sale, ResponseCode: code}
+			})
+			client := newClient(t, addr)
+
+			resp, err := authorize(t, client, exampleRequest())
+
+			require.NoError(t, err)
+			assert.Equal(t, bank.Response{IsApproved: false, ResponseCode: code}, resp)
+		})
+	}
 }
 
 func TestAuthorize_noResponse(t *testing.T) {
@@ -154,38 +175,17 @@ func TestAuthorize_noConnection(t *testing.T) {
 	require.ErrorIs(t, err, connection.ErrNoConnections)
 }
 
-func TestAuthorize_unexpectedResponse(t *testing.T) {
+func TestAuthorize_differentRRN(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name  string
-		reply func(h2h.Sale) h2h.SaleResponse
-	}{
-		{
-			name: "declined",
-			reply: func(sale h2h.Sale) h2h.SaleResponse {
-				return h2h.SaleResponse{Sale: sale, ResponseCode: h2h.CodeInsufficientFunds}
-			},
-		},
-		{
-			name: "different rrn",
-			reply: func(sale h2h.Sale) h2h.SaleResponse {
-				sale.RRN = "000000000000"
-				return approve(sale)
-			},
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
+	addr, _ := startBank(t, func(sale h2h.Sale) h2h.SaleResponse {
+		sale.RRN = "000000000000"
+		return approve(sale)
+	})
+	client := newClient(t, addr)
 
-			addr, _ := startBank(t, tc.reply)
-			client := newClient(t, addr)
+	_, err := authorize(t, client, exampleRequest())
 
-			_, err := authorize(t, client, exampleRequest())
-
-			require.Error(t, err)
-			assert.NotErrorIs(t, err, bank.ErrInvalidRequest)
-		})
-	}
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, bank.ErrInvalidRequest)
 }

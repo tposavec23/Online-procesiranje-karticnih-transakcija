@@ -10,10 +10,10 @@ import (
 	"sevenpay/backend/services/bank-communication/internal/bank"
 )
 
-// Authorizer asks a bank to authorize a payment. It returns an error wrapping bank.ErrInvalidRequest
-// for a request the bank's format does not accept, and an error for any other failure, including a
-// payment that is not approved. h2hclient.Client implements it for Bank 1; Bank 2 will later add its
-// own implementation.
+// Authorizer asks a bank to authorize a payment and returns the bank's decision. It returns an error
+// wrapping bank.ErrInvalidRequest for a request the bank's format does not accept, and an error for
+// any other failure. h2hclient.Client implements it for Bank 1; Bank 2 will later add its own
+// implementation.
 type Authorizer interface {
 	Authorize(ctx context.Context, req bank.Request) (bank.Response, error)
 }
