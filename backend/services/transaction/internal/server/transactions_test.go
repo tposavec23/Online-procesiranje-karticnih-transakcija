@@ -104,7 +104,9 @@ func newAPI(t *testing.T, authorize authorizerFunc) api {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
 
-	return api{handler: server.New(logger, tokens, transaction.NewService(repo, authorize)), tokens: tokens, logs: &logs}
+	transactions := transaction.NewService(repo, authorize, logger)
+
+	return api{handler: server.New(logger, tokens, transactions), tokens: tokens, logs: &logs}
 }
 
 // charge sends a charge as the user with the idempotency key; an empty key leaves the header out.
@@ -170,6 +172,25 @@ func TestCharge_declined(t *testing.T) {
 	assert.Equal(t, "issuer_declined", got.DeclineReason)
 }
 
+func TestCharge_bankUnavailable(t *testing.T) {
+	t.Parallel()
+
+	a := newAPI(t, func(context.Context, transaction.Authorization) error { return errors.New("connection refused") })
+
+	rec := a.charge(t, merchant, uuid.New().String(), validBody)
+
+	require.Equal(t, http.StatusCreated, rec.Code)
+	var got struct {
+		Status        string `json:"status"`
+		DeclineReason string `json:"declineReason"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
+	assert.Equal(t, "declined", got.Status)
+	assert.Equal(t, "bank_unavailable", got.DeclineReason)
+	assert.Contains(t, a.logs.String(), "connection refused", "the cause must be logged")
+	assert.NotContains(t, a.logs.String(), "3650788453316173", "the card number must never be logged")
+}
+
 func TestCharge_sameKey(t *testing.T) {
 	t.Parallel()
 
@@ -187,7 +208,6 @@ func TestCharge_sameKey(t *testing.T) {
 func TestCharge_errors(t *testing.T) {
 	t.Parallel()
 
-	bankFailed := func(context.Context, transaction.Authorization) error { return errors.New("connection refused") }
 	bankInvalidRequest := func(context.Context, transaction.Authorization) error {
 		return transaction.ErrBankInvalidRequest
 	}
@@ -218,8 +238,6 @@ func TestCharge_errors(t *testing.T) {
 			wantStatus: http.StatusBadRequest, wantBody: `{"field":"items","error":"required"}`},
 		{name: "rejected by the bank's format", authorize: bankInvalidRequest, user: merchant, key: uuid.New().String(),
 			body: validBody, wantStatus: http.StatusBadRequest, wantBody: `{"error":"request not accepted by the bank"}`},
-		{name: "bank failed", authorize: bankFailed, user: merchant, key: uuid.New().String(), body: validBody,
-			wantStatus: http.StatusBadGateway, wantBody: `{"error":"bank request failed"}`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

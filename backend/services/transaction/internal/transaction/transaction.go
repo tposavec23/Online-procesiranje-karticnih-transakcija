@@ -22,8 +22,13 @@ const (
 // DeclineReason is why a transaction was declined. It is empty for a transaction that is not declined.
 type DeclineReason string
 
-// DeclineReasonIssuerDeclined means the bank declined the charge.
-const DeclineReasonIssuerDeclined DeclineReason = "issuer_declined"
+const (
+	// DeclineReasonIssuerDeclined means the bank declined the charge.
+	DeclineReasonIssuerDeclined DeclineReason = "issuer_declined"
+	// DeclineReasonBankUnavailable means the bank could not be reached or did not answer in time, so the charge was
+	// not made. A bank that got the charge but answered too late may still approve it; such a charge is not reversed.
+	DeclineReasonBankUnavailable DeclineReason = "bank_unavailable"
+)
 
 // Bank is the bank that charges the card of a transaction.
 type Bank string
@@ -74,8 +79,6 @@ var (
 	ErrBankInvalidRequest = errors.New("transaction: request does not fit the bank's format")
 	// ErrBankDeclined is returned by an Authorizer when the bank declines the payment.
 	ErrBankDeclined = errors.New("transaction: the bank declined the charge")
-	// ErrBankFailed is returned when the bank could not be reached or did not give a valid answer.
-	ErrBankFailed = errors.New("transaction: bank request failed")
 )
 
 // ValidationError is returned when a field of a charge request is invalid. Field is the name of the field and Code

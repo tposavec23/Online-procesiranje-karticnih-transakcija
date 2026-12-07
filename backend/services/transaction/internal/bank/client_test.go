@@ -93,7 +93,7 @@ func TestAuthorize_errors(t *testing.T) {
 			wantInvalidRequest: true,
 		},
 		{name: "rejected without a json body", status: http.StatusBadRequest, body: "Bad Request", wantInvalidRequest: true},
-		{name: "bank failed", status: http.StatusBadGateway, body: `{"error":"bank request failed"}`},
+		{name: "bank unavailable", status: http.StatusServiceUnavailable, body: `{"error":"bank unavailable"}`},
 		{name: "unknown result", status: http.StatusOK, body: `{"result":"maybe"}`},
 		{name: "not json", status: http.StatusOK, body: `ok`},
 	}
@@ -107,7 +107,7 @@ func TestAuthorize_errors(t *testing.T) {
 
 			require.Error(t, err)
 			assert.Equal(t, tc.wantInvalidRequest, errors.Is(err, transaction.ErrBankInvalidRequest))
-			// A failure must never look like a decline: the charge would be final, though the bank may have charged.
+			// A failure must not look like the issuer's decline: it is declined with its own reason.
 			assert.NotErrorIs(t, err, transaction.ErrBankDeclined)
 		})
 	}

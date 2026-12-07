@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 	"uuid"
 )
@@ -27,8 +28,8 @@ type Authorization struct {
 
 // Authorizer asks a bank to authorize a payment. Authorize returns nil when the bank approves, an error wrapping
 // ErrBankDeclined when the bank declines, an error wrapping ErrBankInvalidRequest when the bank does not accept the
-// format of the request, and any other error when the bank could not be reached or did not give a valid answer. It
-// must be safe for concurrent use.
+// format of the request, and any other error when the bank could not be reached or did not give a valid answer in
+// time. It must be safe for concurrent use.
 type Authorizer interface {
 	Authorize(ctx context.Context, a Authorization) error
 }
@@ -45,20 +46,22 @@ type ChargeRequest struct {
 type Service struct {
 	repo       Repository
 	authorizer Authorizer
+	logger     *slog.Logger
 }
 
-// NewService returns a Service that stores transactions in repo and asks authorizer to authorize them.
-func NewService(repo Repository, authorizer Authorizer) *Service {
-	return &Service{repo: repo, authorizer: authorizer}
+// NewService returns a Service that stores transactions in repo and asks authorizer to authorize them. It logs to
+// logger why a bank was unavailable.
+func NewService(repo Repository, authorizer Authorizer, logger *slog.Logger) *Service {
+	return &Service{repo: repo, authorizer: authorizer, logger: logger}
 }
 
-// Charge stores the charge as a pending transaction, asks the bank to authorize it and sets it to approved or, when
-// the bank declines, to declined; a declined charge is not an error. If a transaction with the same idempotency key
-// is already stored, it is returned and the bank is not asked again; created reports whether the transaction was
-// stored now.
+// Charge stores the charge as a pending transaction, asks the bank to authorize it and sets it to approved, or to
+// declined when the bank declines or cannot be reached; a declined charge is not an error. If a transaction with the
+// same idempotency key is already stored, it is returned and the bank is not asked again; created reports whether
+// the transaction was stored now.
 //
-// Errors: a *ValidationError for invalid items; ErrBankInvalidRequest or ErrBankFailed, after which the transaction
-// stays pending; any other error comes from the repository.
+// Errors: a *ValidationError for invalid items; ErrBankInvalidRequest, after which the transaction stays pending; any
+// other error comes from the repository.
 func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction, created bool, err error) {
 	total, err := totalAmount(req.Items)
 	if err != nil {
@@ -101,7 +104,9 @@ func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction
 	case errors.Is(err, ErrBankInvalidRequest):
 		return Transaction{}, false, fmt.Errorf("authorize transaction %s: %w", tx.ID, err)
 	default:
-		return Transaction{}, false, fmt.Errorf("authorize transaction %s: %w: %w", tx.ID, ErrBankFailed, err)
+		s.logger.Error("bank unavailable, transaction declined", "transaction_id", tx.ID, "amount", int64(tx.Amount),
+			"card_last4", tx.CardLast4, "error", err)
+		tx, err = s.repo.Decline(resultCtx, tx.ID, DeclineReasonBankUnavailable)
 	}
 	if err != nil {
 		return Transaction{}, false, fmt.Errorf("save bank decision: %w", err)
