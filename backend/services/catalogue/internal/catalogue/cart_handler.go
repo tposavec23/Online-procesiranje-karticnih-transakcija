@@ -26,11 +26,16 @@ func (h *CartHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle("DELETE /api/cart/items/{articleId}", h.tokens.Require(http.HandlerFunc(h.removeItem)))
 	mux.Handle("DELETE /api/cart", h.tokens.Require(http.HandlerFunc(h.clearCart)))
 	mux.Handle("PUT /api/cart/items/{articleId}", h.tokens.Require(http.HandlerFunc(h.updateItem)))
+	mux.Handle("POST /api/cart/confirm", h.tokens.Require(http.HandlerFunc(h.confirmCart)))
 }
 
 type addItemRequest struct {
 	ArticleID int `json:"articleId"`
 	Quantity  int `json:"quantity"`
+}
+
+type confirmErrorResponse struct {
+	Error string `json:"error"`
 }
 
 func (h *CartHandler) getCart(w http.ResponseWriter, r *http.Request) {
@@ -162,5 +167,32 @@ func (h *CartHandler) updateItem(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to update cart item", http.StatusInternalServerError)
 	default:
 		writeJSON(w, cart)
+	}
+}
+
+func (h *CartHandler) confirmCart(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "missing or invalid token", http.StatusUnauthorized)
+		return
+	}
+
+	cart, err := h.service.confirm(r.Context(), user.ID)
+	switch {
+	case errors.Is(err, errCartEmpty):
+		writeJSONWithStatus(w, http.StatusConflict, confirmErrorResponse{Error: "cart_empty"})
+	case err != nil:
+		log.Printf("confirm cart request: %v", err)
+		http.Error(w, "failed to confirm cart", http.StatusInternalServerError)
+	default:
+		writeJSON(w, cart)
+	}
+}
+
+func writeJSONWithStatus(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		log.Printf("encode response: %v", err)
 	}
 }
