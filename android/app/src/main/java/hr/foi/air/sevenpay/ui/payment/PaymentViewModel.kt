@@ -15,6 +15,7 @@ import hr.foi.air.sevenpay.core.data.TransactionRepository
 import hr.foi.air.sevenpay.core.exception.InvalidChargeException
 import hr.foi.air.sevenpay.core.model.Card
 import hr.foi.air.sevenpay.core.model.Cart
+import hr.foi.air.sevenpay.core.model.DeclineReason
 import hr.foi.air.sevenpay.core.model.TransactionStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,21 +52,24 @@ class PaymentViewModel(
     )
     val state: StateFlow<PaymentUiState> = _state.asStateFlow()
 
-    private var unresolvedCard: Card? = null
+    // Kept in memory only, for "Pokušaj ponovno" after an unknown outcome or an unavailable bank.
+    private var retryCard: Card? = null
 
     fun pay(card: Card) {
         if (_state.value !is PaymentUiState.Form) return
 
-        val key = idempotencyKey ?: UUID.randomUUID().toString().also { idempotencyKey = it }
-        send(key, card)
+        send(currentOrNewKey(), card)
     }
 
+    // After an unknown outcome the key is kept, so the bank cannot charge twice. An unavailable bank is a final answer
+    // whose key is gone, so the same card is sent again with a new one.
     fun retry() {
-        val key = idempotencyKey
-        val card = unresolvedCard
-        if (_state.value !is PaymentUiState.Unknown || key == null || card == null) return
+        val card = retryCard
+        val state = _state.value
+        val isRetryable = state is PaymentUiState.Unknown || state is PaymentUiState.BankUnavailable
+        if (card == null || !isRetryable) return
 
-        send(key, card)
+        send(currentOrNewKey(), card)
     }
 
     fun tryAnotherCard() {
@@ -73,12 +77,15 @@ class PaymentViewModel(
     }
 
     fun leave() {
-        unresolvedCard = null
+        retryCard = null
     }
+
+    private fun currentOrNewKey(): String =
+        idempotencyKey ?: UUID.randomUUID().toString().also { idempotencyKey = it }
 
     private fun send(key: String, card: Card) {
         val cardLast4 = card.number.takeLast(4)
-        unresolvedCard = card
+        retryCard = card
         // Set before the coroutine starts, so a second tap finds Processing and sends nothing.
         _state.value = PaymentUiState.Processing(cardLast4)
 
@@ -89,13 +96,18 @@ class PaymentViewModel(
                     TransactionStatus.APPROVED -> {
                         // The key stays: if the process dies before the cart is emptied, paying again in this
                         // payment returns this approved transaction instead of charging again.
-                        unresolvedCard = null
+                        retryCard = null
                         PaymentUiState.Approved(transaction, cartCleared = clearCart())
+                    }
+                    TransactionStatus.DECLINED if transaction.declineReason == DeclineReason.BANK_UNAVAILABLE -> {
+                        // A final answer, so the next attempt gets a new key; the card stays for "Pokušaj ponovno".
+                        idempotencyKey = null
+                        PaymentUiState.BankUnavailable(transaction)
                     }
                     TransactionStatus.DECLINED -> {
                         // A final answer: nothing was charged, so the next attempt gets a new key.
                         idempotencyKey = null
-                        unresolvedCard = null
+                        retryCard = null
                         PaymentUiState.Declined(transaction)
                     }
                     TransactionStatus.PENDING, null -> PaymentUiState.Unknown(cardLast4)
@@ -105,7 +117,7 @@ class PaymentViewModel(
             } catch (e: InvalidChargeException) {
                 // Nothing was charged, so the next attempt gets a new key.
                 idempotencyKey = null
-                unresolvedCard = null
+                retryCard = null
                 PaymentUiState.Form("Naplata nije prihvaćena. Provjeri podatke kartice i košaricu.")
             } catch (e: Exception) {
                 PaymentUiState.Unknown(cardLast4)

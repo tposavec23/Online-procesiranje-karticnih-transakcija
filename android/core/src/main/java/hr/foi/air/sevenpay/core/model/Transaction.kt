@@ -8,6 +8,8 @@ data class Transaction(
     val amount: Long,
     // Null when the server sends a status this version of the app does not know: Gson then leaves the field null.
     val status: TransactionStatus?,
+    // Null when the transaction is not declined, or the server sends a reason this version of the app does not know.
+    val declineReason: DeclineReason?,
     val bank: String?,
     val cardLast4: String,
     val createdAt: String,
@@ -23,4 +25,12 @@ enum class TransactionStatus {
 
     @SerializedName("declined")
     DECLINED
+}
+
+enum class DeclineReason {
+    @SerializedName("issuer_declined")
+    ISSUER_DECLINED,
+
+    @SerializedName("bank_unavailable")
+    BANK_UNAVAILABLE
 }
