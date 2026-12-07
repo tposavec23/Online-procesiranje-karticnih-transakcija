@@ -7,10 +7,15 @@ import (
 )
 
 var errInvalidQuantity = errors.New("quantity must be at least 1")
+var errCartEmpty = errors.New("cart is empty")
 
 // CartService holds the cart rules.
 type CartService struct {
 	repo *CartRepository
+}
+
+type InsufficientStockError struct {
+	Items []StockShortage
 }
 
 func NewCartService(repo *CartRepository) *CartService {
@@ -69,4 +74,28 @@ func (s *CartService) updateQuantity(ctx context.Context, userID, articleID, qua
 		return Cart{}, fmt.Errorf("update item quantity: %w", err)
 	}
 	return s.fetchCart(ctx, userID)
+}
+
+func (s *CartService) confirm(ctx context.Context, userID int) (Cart, error) {
+	cart, err := s.fetchCart(ctx, userID)
+	if err != nil {
+		return Cart{}, fmt.Errorf("load cart for confirmation: %w", err)
+	}
+	if len(cart.Items) == 0 {
+		return Cart{}, errCartEmpty
+	}
+
+	shortages, err := s.repo.findShortages(ctx, userID)
+	if err != nil {
+		return Cart{}, fmt.Errorf("check stock: %w", err)
+	}
+	if len(shortages) > 0 {
+		return Cart{}, &InsufficientStockError{Items: shortages}
+	}
+
+	return cart, nil
+}
+
+func (e *InsufficientStockError) Error() string {
+	return fmt.Sprintf("insufficient stock for %d article(s)", len(e.Items))
 }

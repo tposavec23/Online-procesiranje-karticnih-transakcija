@@ -1,11 +1,15 @@
 package hr.foi.air.sevenpay.core.data
 
+import com.google.gson.Gson
 import hr.foi.air.sevenpay.core.exception.ArticleNotFoundException
 import hr.foi.air.sevenpay.core.exception.ArticleNotInCartException
+import hr.foi.air.sevenpay.core.exception.CartEmptyException
+import hr.foi.air.sevenpay.core.exception.InsufficientStockException
 import hr.foi.air.sevenpay.core.exception.OutOfStockException
 import hr.foi.air.sevenpay.core.model.Cart
 import hr.foi.air.sevenpay.core.network.AddToCartRequest
 import hr.foi.air.sevenpay.core.network.CartApi
+import hr.foi.air.sevenpay.core.network.ConfirmErrorResponse
 import hr.foi.air.sevenpay.core.network.UpdateQuantityRequest
 import retrofit2.HttpException
 
@@ -16,6 +20,8 @@ interface CartRepository {
     suspend fun clearCart() : Cart
 
     suspend fun updateQuantity(articleId: Int, quantity: Int): Cart
+
+    suspend fun confirmCart(): Cart
 }
 
 class NetworkCartRepository(
@@ -52,6 +58,29 @@ class NetworkCartRepository(
             when (e.code()) {
                 404 -> throw ArticleNotInCartException()
                 409 -> throw OutOfStockException()
+            }
+            throw e
+        }
+    }
+
+    override suspend fun confirmCart(): Cart {
+        try {
+            return api.confirm()
+        } catch (e: HttpException) {
+            if (e.code() == 409) {
+                val body = e.response()?.errorBody()?.string()
+                val error = body?.let {
+                    runCatching {
+                        Gson().fromJson(it, ConfirmErrorResponse::class.java)
+                    }.getOrNull()
+                }
+
+                when (error?.error) {
+                    "cart_empty" -> throw CartEmptyException()
+                    "insufficient_stock" -> throw InsufficientStockException(
+                        error.items.orEmpty()
+                    )
+                }
             }
             throw e
         }

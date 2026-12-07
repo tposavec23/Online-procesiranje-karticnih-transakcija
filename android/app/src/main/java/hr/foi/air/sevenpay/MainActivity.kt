@@ -1,4 +1,3 @@
-
 package hr.foi.air.sevenpay
 
 import android.os.Bundle
@@ -23,15 +22,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import hr.foi.air.sevenpay.core.model.Article
 import hr.foi.air.sevenpay.core.model.Role
+import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.navigation.AdminBottomNavigationBar
 import hr.foi.air.sevenpay.navigation.AdminTab
 import hr.foi.air.sevenpay.navigation.BottomNavigationBar
 import hr.foi.air.sevenpay.navigation.MerchantTab
+import hr.foi.air.sevenpay.ui.account.AccountScreen
+import hr.foi.air.sevenpay.ui.admin.users.CreateUserScreen
+import hr.foi.air.sevenpay.ui.admin.users.CreateUserViewModel
+import hr.foi.air.sevenpay.ui.admin.users.EditUserScreen
+import hr.foi.air.sevenpay.ui.admin.users.EditUserViewModel
 import hr.foi.air.sevenpay.ui.admin.users.UserListScreen
 import hr.foi.air.sevenpay.ui.admin.users.UserListViewModel
 import hr.foi.air.sevenpay.ui.catalogue.cart.CartScreen
-import hr.foi.air.sevenpay.ui.catalogue.cart.CartUiState
 import hr.foi.air.sevenpay.ui.catalogue.cart.CartViewModel
 import hr.foi.air.sevenpay.ui.catalogue.detail.ArticleDetailRoute
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueScreen
@@ -40,16 +45,9 @@ import hr.foi.air.sevenpay.ui.login.LoginScreen
 import hr.foi.air.sevenpay.ui.login.LoginViewModel
 import hr.foi.air.sevenpay.ui.payment.PaymentRoute
 import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
-import hr.foi.air.sevenpay.core.model.Article
-import hr.foi.air.sevenpay.core.model.User
-import hr.foi.air.sevenpay.ui.account.AccountScreen
-import hr.foi.air.sevenpay.ui.admin.users.CreateUserScreen
-import hr.foi.air.sevenpay.ui.admin.users.CreateUserViewModel
-import hr.foi.air.sevenpay.ui.admin.users.EditUserScreen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
-import hr.foi.air.sevenpay.ui.admin.users.EditUserViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,7 +55,9 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             SevenPayTheme {
-                val loginViewModel: LoginViewModel = viewModel(factory = LoginViewModel.Factory)
+                val loginViewModel: LoginViewModel =
+                    viewModel(factory = LoginViewModel.Factory)
+
                 val loginState by loginViewModel.state.collectAsStateWithLifecycle()
                 val user = loginState.loggedInUser
 
@@ -71,8 +71,15 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                     when (user.role) {
-                        Role.MERCHANT -> MerchantHome(user = user, onLogout = loginViewModel::logout)
-                        Role.ADMIN -> AdminHome(user = user, onLogout = loginViewModel::logout)
+                        Role.MERCHANT -> MerchantHome(
+                            user = user,
+                            onLogout = loginViewModel::logout
+                        )
+
+                        Role.ADMIN -> AdminHome(
+                            user = user,
+                            onLogout = loginViewModel::logout
+                        )
                     }
                 }
             }
@@ -85,28 +92,45 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
     var selectedTab by rememberSaveable {
         mutableStateOf(MerchantTab.ARTICLES)
     }
+
     var selectedArticleId by rememberSaveable {
         mutableStateOf<Int?>(null)
     }
 
     // One id per payment, so every payment gets its own PaymentViewModel.
-    var checkoutId by rememberSaveable { mutableStateOf<String?>(null) }
+    var checkoutId by rememberSaveable {
+        mutableStateOf<String?>(null)
+    }
 
     val cartViewModel: CartViewModel = viewModel(
         key = "cart-${user.id}",
         factory = CartViewModel.Factory
     )
+
     val cartState by cartViewModel.state.collectAsStateWithLifecycle()
-    // The cart is reloaded only when the payment is finished, so the payment stays on screen after it empties the cart.
-    val checkoutCart = (cartState as? CartUiState.Success)?.cart?.takeIf { checkoutId != null && it.items.isNotEmpty() }
-    val showsPayment = selectedTab == MerchantTab.CART && checkoutCart != null
+
+    val isConfirming by cartViewModel.isConfirming.collectAsStateWithLifecycle()
+
+    val stockShortages by cartViewModel.stockShortages.collectAsStateWithLifecycle()
+
+    val confirmedCart by cartViewModel.confirmedCart.collectAsStateWithLifecycle()
+
+    val checkoutCart = confirmedCart?.takeIf {
+        checkoutId != null && it.items.isNotEmpty()
+    }
+
+    val showsPayment =
+        selectedTab == MerchantTab.CART && checkoutCart != null
+
     val finishCheckout = {
         checkoutId = null
+        cartViewModel.resetConfirmation()
         cartViewModel.loadCart()
     }
 
     val addToCart = { article: Article, quantity: Int ->
         checkoutId = null
+        cartViewModel.resetConfirmation()
         cartViewModel.addToCart(article, quantity)
     }
 
@@ -122,15 +146,19 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(snackbarHostState)
+        },
         bottomBar = {
             // Hidden during the payment, so the cart cannot change while it is charged.
             if (!showsPayment) {
                 BottomNavigationBar(
                     selectedTab = selectedTab,
                     onTabSelected = {
-                        selectedTab = it
-                        selectedArticleId = null
+                        if (!isConfirming) {
+                            selectedTab = it
+                            selectedArticleId = null
+                        }
                     }
                 )
             }
@@ -146,14 +174,21 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                     val articleId = selectedArticleId
 
                     if (articleId != null) {
-                        BackHandler { selectedArticleId = null }
+                        BackHandler {
+                            selectedArticleId = null
+                        }
+
                         ArticleDetailRoute(
                             articleId = articleId,
-                            onBack = { selectedArticleId = null },
+                            onBack = {
+                                selectedArticleId = null
+                            },
                             onAddToCart = addToCart
                         )
                     } else {
-                        val catalogueViewModel: CatalogueViewModel = viewModel(factory = CatalogueViewModel.Factory)
+                        val catalogueViewModel: CatalogueViewModel =
+                            viewModel(factory = CatalogueViewModel.Factory)
+
                         val state by catalogueViewModel.state.collectAsStateWithLifecycle()
 
                         CatalogueScreen(
@@ -167,10 +202,13 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             onLoadMore = {
                                 catalogueViewModel.loadMore()
                             },
-                            onAddToCart = { article -> addToCart(article, 1) }
+                            onAddToCart = { article ->
+                                addToCart(article, 1)
+                            }
                         )
                     }
                 }
+
                 MerchantTab.CART -> {
                     val id = checkoutId
 
@@ -188,14 +226,26 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                         CartScreen(
                             state = cartState,
                             onRetry = cartViewModel::loadCart,
-                            onCheckout = { checkoutId = UUID.randomUUID().toString() },
+                            onCheckout = {
+                                cartViewModel.confirmCart {
+                                    checkoutId = UUID.randomUUID().toString()
+                                }
+                            },
                             onRemoveItem = cartViewModel::removeFromCart,
                             onClearCart = cartViewModel::clearCart,
-                            onChangeQuantity = cartViewModel::changeQuantity
+                            onChangeQuantity = cartViewModel::changeQuantity,
+                            isConfirming = isConfirming,
+                            stockShortages = stockShortages,
+                            onDismissStockShortages = cartViewModel::dismissStockShortages
                         )
                     }
                 }
-                MerchantTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)
+
+                MerchantTab.ACCOUNT -> AccountScreen(
+                    user = user,
+                    onLogoutClick = onLogout
+                )
+
                 MerchantTab.TRANSACTIONS -> Text(selectedTab.title)
             }
         }
@@ -207,19 +257,29 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
     var selectedTab by rememberSaveable {
         mutableStateOf(AdminTab.USERS)
     }
-    var showCreateUser by rememberSaveable { mutableStateOf(false) }
-    var selectedUserId by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    var showCreateUser by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    var selectedUserId by rememberSaveable {
+        mutableStateOf<Int?>(null)
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(snackbarHostState)
+        },
         bottomBar = {
             AdminBottomNavigationBar(
                 selectedTab = selectedTab,
-                onTabSelected = { selectedTab = it }
+                onTabSelected = {
+                    selectedTab = it
+                }
             )
         }
     ) { innerPadding ->
@@ -230,22 +290,33 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
         ) {
             when (selectedTab) {
                 AdminTab.USERS -> {
-                    val userListViewModel: UserListViewModel = viewModel(factory = UserListViewModel.Factory)
-                    val createUserViewModel: CreateUserViewModel = viewModel(factory = CreateUserViewModel.Factory)
-                    val editUserViewModel: EditUserViewModel = viewModel(factory = EditUserViewModel.Factory)
+                    val userListViewModel: UserListViewModel =
+                        viewModel(factory = UserListViewModel.Factory)
+
+                    val createUserViewModel: CreateUserViewModel =
+                        viewModel(factory = CreateUserViewModel.Factory)
+
+                    val editUserViewModel: EditUserViewModel =
+                        viewModel(factory = EditUserViewModel.Factory)
+
                     val editState by editUserViewModel.state.collectAsStateWithLifecycle()
 
                     if (showCreateUser) {
                         val createState by createUserViewModel.state.collectAsStateWithLifecycle()
 
-                        BackHandler { showCreateUser = false }
+                        BackHandler {
+                            showCreateUser = false
+                        }
 
                         LaunchedEffect(createState.isCreated) {
                             if (createState.isCreated) {
                                 showCreateUser = false
                                 userListViewModel.loadUsers()
+
                                 scope.launch {
-                                    snackbarHostState.showSnackbar("Korisnički račun je kreiran.")
+                                    snackbarHostState.showSnackbar(
+                                        "Korisnički račun je kreiran."
+                                    )
                                 }
                             }
                         }
@@ -258,17 +329,24 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                             onPasswordChange = createUserViewModel::onPasswordChange,
                             onRoleChange = createUserViewModel::onRoleChange,
                             onSubmit = createUserViewModel::submit,
-                            onBack = { showCreateUser = false }
+                            onBack = {
+                                showCreateUser = false
+                            }
                         )
                     } else if (selectedUserId != null && editState.user != null) {
-                        BackHandler(enabled = !editState.isSaving) { selectedUserId = null }
+                        BackHandler(enabled = !editState.isSaving) {
+                            selectedUserId = null
+                        }
 
                         LaunchedEffect(editState.isSaved) {
                             if (editState.isSaved) {
                                 selectedUserId = null
                                 userListViewModel.loadUsers()
+
                                 scope.launch {
-                                    snackbarHostState.showSnackbar("Uloga je uspješno promijenjena.")
+                                    snackbarHostState.showSnackbar(
+                                        "Uloga je uspješno promijenjena."
+                                    )
                                 }
                             }
                         }
@@ -278,7 +356,9 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                             isOwnAccount = editState.user?.id == user.id,
                             onRoleChange = editUserViewModel::onRoleChange,
                             onSave = editUserViewModel::save,
-                            onBack = { selectedUserId = null }
+                            onBack = {
+                                selectedUserId = null
+                            }
                         )
                     } else {
                         val state by userListViewModel.state.collectAsStateWithLifecycle()
@@ -297,8 +377,14 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                         )
                     }
                 }
-                AdminTab.ACCOUNT -> AccountScreen(user = user, onLogoutClick = onLogout)
-                AdminTab.ARTICLES, AdminTab.CATEGORIES -> Text(selectedTab.title)
+
+                AdminTab.ACCOUNT -> AccountScreen(
+                    user = user,
+                    onLogoutClick = onLogout
+                )
+
+                AdminTab.ARTICLES,
+                AdminTab.CATEGORIES -> Text(selectedTab.title)
             }
         }
     }

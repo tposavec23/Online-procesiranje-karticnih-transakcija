@@ -227,3 +227,33 @@ func (r *CartRepository) setQuantity(ctx context.Context, userID, articleID, qua
 	}
 	return nil
 }
+
+// findShortages returns the articles in the user's cart whose quantity is larger than the available stock.
+func (r *CartRepository) findShortages(ctx context.Context, userID int) ([]StockShortage, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT a.article_id, a.name, ci.quantity, a.available_quantity
+		FROM catalogue.cart c
+		JOIN catalogue.cart_item ci ON ci.cart_id = c.cart_id
+		JOIN catalogue.article a ON a.article_id = ci.article_id
+		WHERE c.user_id = $1
+		  AND ci.quantity > a.available_quantity
+		ORDER BY ci.added_at, ci.cart_item_id`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("query stock shortages: %w", err)
+	}
+	defer rows.Close()
+
+	var shortages []StockShortage
+	for rows.Next() {
+		var s StockShortage
+		if err := rows.Scan(&s.ArticleID, &s.Name, &s.Requested, &s.Available); err != nil {
+			return nil, fmt.Errorf("scan stock shortage: %w", err)
+		}
+		shortages = append(shortages, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate stock shortages: %w", err)
+	}
+
+	return shortages, nil
+}
