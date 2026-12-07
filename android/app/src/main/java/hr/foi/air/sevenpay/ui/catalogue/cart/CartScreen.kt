@@ -66,6 +66,11 @@ import hr.foi.air.sevenpay.ui.theme.LowStockText
 import hr.foi.air.sevenpay.ui.theme.Raspberry
 import hr.foi.air.sevenpay.ui.theme.SecondaryText
 import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.size
+import hr.foi.air.sevenpay.core.model.StockShortage
+
 
 @Composable
 fun CartScreen(
@@ -75,7 +80,10 @@ fun CartScreen(
     modifier: Modifier = Modifier,
     onRemoveItem: (CartItem) -> Unit = {},
     onClearCart: () -> Unit = {},
-    onChangeQuantity: (CartItem, Int) -> Unit = { _, _ -> }
+    onChangeQuantity: (CartItem, Int) -> Unit = { _, _ -> },
+    isConfirming: Boolean = false,
+    stockShortages: List<StockShortage> = emptyList(),
+    onDismissStockShortages: () -> Unit = {}
 ) {
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -146,7 +154,10 @@ fun CartScreen(
                 CartSummary(cart = state.cart)
 
                 if (state.cart.items.isNotEmpty()) {
-                    CheckoutButton(onClick = onCheckout)
+                    CheckoutButton(
+                        onClick = onCheckout,
+                        isConfirming = isConfirming
+                    )
                 }
             }
 
@@ -189,17 +200,38 @@ fun CartScreen(
 }
 
 @Composable
-private fun CheckoutButton(onClick: () -> Unit) {
+private fun CheckoutButton(
+    onClick: () -> Unit,
+    isConfirming: Boolean
+) {
     Button(
         onClick = onClick,
+        enabled = !isConfirming,
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 16.dp)
             .height(52.dp),
         shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Raspberry, contentColor = Color.White)
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Raspberry,
+            contentColor = Color.White,
+            disabledContainerColor = Raspberry.copy(alpha = 0.6f),
+            disabledContentColor = Color.White
+        )
     ) {
-        Text("Nastavi na naplatu", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        if (isConfirming) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp),
+                color = Color.White,
+                strokeWidth = 2.dp
+            )
+        } else {
+            Text(
+                text = "Nastavi na naplatu",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 
