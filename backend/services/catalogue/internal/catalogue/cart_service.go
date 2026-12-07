@@ -84,6 +84,15 @@ func (s *CartService) confirm(ctx context.Context, userID int) (Cart, error) {
 	if len(cart.Items) == 0 {
 		return Cart{}, errCartEmpty
 	}
+
+	shortages, err := s.repo.findShortages(ctx, userID)
+	if err != nil {
+		return Cart{}, fmt.Errorf("check stock: %w", err)
+	}
+	if len(shortages) > 0 {
+		return Cart{}, &InsufficientStockError{Items: shortages}
+	}
+
 	return cart, nil
 }
 
