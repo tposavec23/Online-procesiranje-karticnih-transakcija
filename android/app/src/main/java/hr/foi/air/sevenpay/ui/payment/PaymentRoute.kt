@@ -69,6 +69,13 @@ fun PaymentRoute(
             modifier = modifier
         )
 
+        is PaymentUiState.BankUnavailable -> PaymentBankUnavailable(
+            transaction = current.transaction,
+            onRetry = viewModel::retry,
+            onBack = leave,
+            modifier = modifier
+        )
+
         is PaymentUiState.Unknown -> PaymentUnknown(
             total = viewModel.total,
             cardLast4 = current.cardLast4,

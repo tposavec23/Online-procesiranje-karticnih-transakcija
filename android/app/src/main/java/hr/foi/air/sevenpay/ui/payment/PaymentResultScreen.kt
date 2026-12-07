@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.QuestionMark
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import hr.foi.air.sevenpay.core.model.DeclineReason
 import hr.foi.air.sevenpay.core.model.Transaction
 import hr.foi.air.sevenpay.core.model.TransactionStatus
 import hr.foi.air.sevenpay.ui.catalogue.formatPrice
@@ -104,6 +106,32 @@ fun PaymentDeclined(
         modifier = modifier
     ) {
         PrimaryButton(text = "Pokušaj drugom karticom", onClick = onTryAnotherCard)
+        Spacer(Modifier.height(8.dp))
+        SecondaryButton(text = "Natrag u košaricu", onClick = onBack)
+    }
+}
+
+@Composable
+fun PaymentBankUnavailable(
+    transaction: Transaction,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    PaymentOutcome(
+        badge = { OutcomeIcon(Icons.Rounded.Warning, tint = LowStockText, background = LowStockBackground) },
+        title = "Banka nije dostupna",
+        message = "Plaćanje nije provedeno i kupac nije terećen.",
+        rows = listOf(
+            "Iznos" to formatPrice(transaction.amount),
+            "Status" to "Odbijena",
+            "Razlog" to "Banka ne odgovara",
+            "Kartica" to maskedCard(transaction.cardLast4)
+        ),
+        warning = "Pokušaj ponovno za nekoliko trenutaka.",
+        modifier = modifier
+    ) {
+        PrimaryButton(text = "Pokušaj ponovno", onClick = onRetry)
         Spacer(Modifier.height(8.dp))
         SecondaryButton(text = "Natrag u košaricu", onClick = onBack)
     }
@@ -257,6 +285,7 @@ private val sampleTransaction = Transaction(
     merchantId = 1,
     amount = 1280,
     status = TransactionStatus.APPROVED,
+    declineReason = null,
     bank = "bank1",
     cardLast4 = "4242",
     createdAt = "2026-12-05T12:42:10.123456Z",
@@ -286,6 +315,21 @@ private fun PaymentDeclinedPreview() {
         PaymentDeclined(
             transaction = sampleTransaction.copy(status = TransactionStatus.DECLINED, cardLast4 = "0002"),
             onTryAnotherCard = {},
+            onBack = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFFF8F2, heightDp = 800)
+@Composable
+private fun PaymentBankUnavailablePreview() {
+    SevenPayTheme {
+        PaymentBankUnavailable(
+            transaction = sampleTransaction.copy(
+                status = TransactionStatus.DECLINED,
+                declineReason = DeclineReason.BANK_UNAVAILABLE
+            ),
+            onRetry = {},
             onBack = {}
         )
     }
