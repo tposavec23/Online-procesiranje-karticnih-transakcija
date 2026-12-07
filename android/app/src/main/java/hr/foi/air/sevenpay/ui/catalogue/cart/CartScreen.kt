@@ -734,3 +734,30 @@ private fun ClearCartDialogPreview() {
         }
     }
 }
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CartScreenStockShortagePreview() {
+    SevenPayTheme {
+        CartScreen(
+            state = CartUiState.Success(sampleCart),
+            onRetry = {},
+            onCheckout = {},
+            stockShortages = listOf(
+                StockShortage(
+                    articleId = 1,
+                    name = "Čokoladna torta",
+                    requested = 2,
+                    available = 1
+                ),
+                StockShortage(
+                    articleId = 2,
+                    name = "Sacher kocka",
+                    requested = 1,
+                    available = 0
+                )
+            ),
+            onDismissStockShortages = {}
+        )
+    }
+}
