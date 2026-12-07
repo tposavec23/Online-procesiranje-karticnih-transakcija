@@ -197,6 +197,13 @@ fun CartScreen(
             onDismiss = { showClearDialog = false }
         )
     }
+
+    if (stockShortages.isNotEmpty()) {
+        StockShortageDialog(
+            items = stockShortages,
+            onDismiss = onDismissStockShortages
+        )
+    }
 }
 
 @Composable
@@ -234,7 +241,68 @@ private fun CheckoutButton(
         }
     }
 }
+@Composable
+private fun StockShortageDialog(
+    items: List<StockShortage>,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(20.dp),
+        title = {
+            Text(
+                text = "Neki artikli nisu dostupni",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 300.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Prilagodite količine artikala dostupnim zalihama.",
+                    color = SecondaryText
+                )
 
+                items.forEach { item ->
+                    Column {
+                        Text(
+                            text = item.name,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp
+                        )
+
+                        Text(
+                            text = "Traženo: ${item.requested}",
+                            color = SecondaryText
+                        )
+
+                        Text(
+                            text = "Dostupno: ${item.available}",
+                            color = Raspberry
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Raspberry,
+                    contentColor = Color.White
+                )
+            ) {
+                Text("U redu")
+            }
+        }
+    )
+}
 @Composable
 private fun ClearCartDialog(
     itemCount: Int,
