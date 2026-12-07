@@ -162,3 +162,68 @@ func (r *CartRepository) clear(ctx context.Context, userID int) error {
 	}
 	return nil
 }
+
+// setQuantity sets the quantity of an article in the user's cart and refreshes
+// the cart's updated_at. Increasing the quantity above the available stock is
+// refused. The article row is locked, as in addItem, so the stock cannot change
+// between the check and the update.
+func (r *CartRepository) setQuantity(ctx context.Context, userID, articleID, quantity int) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var stock int
+	err = tx.QueryRow(ctx, `
+		SELECT available_quantity
+		FROM catalogue.article
+		WHERE article_id = $1
+		FOR UPDATE`, articleID).Scan(&stock)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errCartItemNotFound // an article that does not exist cannot be in a cart
+	}
+	if err != nil {
+		return fmt.Errorf("lock article %d: %w", articleID, err)
+	}
+
+	var cartID, current int
+	err = tx.QueryRow(ctx, `
+		SELECT ci.cart_id, ci.quantity
+		FROM catalogue.cart_item AS ci
+		JOIN catalogue.cart AS c ON c.cart_id = ci.cart_id
+		WHERE c.user_id = $1 AND ci.article_id = $2
+		FOR UPDATE OF ci`, userID, articleID).Scan(&cartID, &current)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errCartItemNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("read cart item: %w", err)
+	}
+
+	// Decreasing is always allowed, even if the stock dropped below what is in the cart.
+	if quantity > current && quantity > stock {
+		return errStockExceeded
+	}
+
+	_, err = tx.Exec(ctx, `
+		UPDATE catalogue.cart_item
+		SET quantity = $1
+		WHERE cart_id = $2 AND article_id = $3`, quantity, cartID, articleID)
+	if err != nil {
+		return fmt.Errorf("update cart item: %w", err)
+	}
+
+	_, err = tx.Exec(ctx, `
+		UPDATE catalogue.cart
+		SET updated_at = CURRENT_TIMESTAMP
+		WHERE cart_id = $1`, cartID)
+	if err != nil {
+		return fmt.Errorf("refresh cart: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+	return nil
+}

@@ -1,3 +1,4 @@
+
 package hr.foi.air.sevenpay
 
 import android.os.Bundle
@@ -87,6 +88,7 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
     var selectedArticleId by rememberSaveable {
         mutableStateOf<Int?>(null)
     }
+
     // One id per payment, so every payment gets its own PaymentViewModel.
     var checkoutId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -102,6 +104,7 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
         checkoutId = null
         cartViewModel.loadCart()
     }
+
     val addToCart = { article: Article, quantity: Int ->
         checkoutId = null
         cartViewModel.addToCart(article, quantity)
@@ -187,7 +190,8 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             onRetry = cartViewModel::loadCart,
                             onCheckout = { checkoutId = UUID.randomUUID().toString() },
                             onRemoveItem = cartViewModel::removeFromCart,
-                            onClearCart = cartViewModel::clearCart
+                            onClearCart = cartViewModel::clearCart,
+                            onChangeQuantity = cartViewModel::changeQuantity
                         )
                     }
                 }
