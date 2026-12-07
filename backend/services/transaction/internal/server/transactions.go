@@ -100,9 +100,6 @@ func handleCharge(logger *slog.Logger, transactions *transaction.Service) http.H
 		case errors.Is(err, transaction.ErrBankInvalidRequest):
 			log.Warn("bank did not accept the charge request", "error", err)
 			writeError(w, logger, http.StatusBadRequest, "request not accepted by the bank")
-		case errors.Is(err, transaction.ErrBankFailed):
-			log.Error("bank request failed", "error", err)
-			writeError(w, logger, http.StatusBadGateway, "bank request failed")
 		case err != nil:
 			log.Error("charge failed", "error", err)
 			writeError(w, logger, http.StatusInternalServerError, "charge failed")

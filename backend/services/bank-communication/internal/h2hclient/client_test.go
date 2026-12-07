@@ -1,9 +1,12 @@
 package h2hclient_test
 
 import (
+	"bytes"
 	"context"
 	"log/slog"
 	"net"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -150,7 +153,55 @@ func TestAuthorize_noResponse(t *testing.T) {
 	_, err := authorize(t, client, exampleRequest())
 
 	require.ErrorIs(t, err, connection.ErrSendTimeout)
+	require.ErrorIs(t, err, bank.ErrUnavailable)
 	assert.Less(t, time.Since(start), 2*time.Second, "the call must end at the deadline of the context")
+}
+
+func TestAuthorize_lateResponse(t *testing.T) {
+	t.Parallel()
+
+	release := make(chan struct{})
+	addr, received := startBank(t, func(sale h2h.Sale) h2h.SaleResponse {
+		<-release // the bank answers only after the sale has timed out
+		return approve(sale)
+	})
+	var logs lockedBuffer
+	client, err := h2hclient.New(addr, tid, mid, time.UTC, slog.New(slog.NewJSONHandler(&logs, nil)))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, client.Close()) })
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+
+	_, err = client.Authorize(ctx, exampleRequest())
+	close(release)
+
+	require.ErrorIs(t, err, bank.ErrUnavailable)
+	sale := <-received
+	assert.Eventually(t, func() bool {
+		return strings.Contains(logs.String(), "late h2h sale approval")
+	}, 2*time.Second, 10*time.Millisecond, "an approval after the deadline must be logged")
+	assert.Contains(t, logs.String(), sale.RRN, "the late approval must be traceable by its RRN")
+	assert.NotContains(t, logs.String(), sale.PAN, "the card number must never be logged")
+}
+
+// lockedBuffer is a log buffer the client writes from its own goroutines while the test reads it.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.buf.String()
 }
 
 func TestAuthorize_invalidRequest(t *testing.T) {
@@ -173,6 +224,7 @@ func TestAuthorize_noConnection(t *testing.T) {
 	_, err := authorize(t, client, exampleRequest())
 
 	require.ErrorIs(t, err, connection.ErrNoConnections)
+	require.ErrorIs(t, err, bank.ErrUnavailable)
 }
 
 func TestAuthorize_differentRRN(t *testing.T) {
@@ -188,4 +240,5 @@ func TestAuthorize_differentRRN(t *testing.T) {
 
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, bank.ErrInvalidRequest)
+	assert.NotErrorIs(t, err, bank.ErrUnavailable, "an invalid response is not an unavailable bank")
 }

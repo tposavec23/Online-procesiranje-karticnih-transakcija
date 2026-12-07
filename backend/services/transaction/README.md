@@ -1,6 +1,6 @@
 # transaction
 
-Service `transaction` charges a card for the items of a merchant's sale. It stores the charge as a `pending` transaction, asks Bank 1 to authorize it through the bank-communication service and sets it to `approved` or `declined` by the bank's decision. Only the last four digits of the card number are stored.
+Service `transaction` charges a card for the items of a merchant's sale. It stores the charge as a `pending` transaction, asks Bank 1 to authorize it through the bank-communication service and sets it to `approved` or `declined` by the bank's decision, or to `declined` when the bank cannot be reached. Only the last four digits of the card number are stored.
 
 ## Configuration
 
@@ -24,7 +24,7 @@ JWT_SECRET=<secret> BANK_COMMUNICATION_1_URL=http://localhost:8084 go run ./cmd/
 
 ## API
 
-`POST /api/transactions` needs a merchant's token and an `Idempotency-Key` header with a UUID. Send a request again with the same key only when its outcome is unknown (a connection error, 502 or a `pending` transaction); after a final answer, `approved`, `declined` or any 400, the next attempt gets a new key. Amounts are in cents and `expiry` is YYMM; the service adds up the items into the amount.
+`POST /api/transactions` needs a merchant's token and an `Idempotency-Key` header with a UUID. Send a request again with the same key only when its outcome is unknown (a connection error, 500 or a `pending` transaction); after a final answer, `approved`, `declined` or any 400, the next attempt gets a new key. Amounts are in cents and `expiry` is YYMM; the service adds up the items into the amount.
 
 ```
 TOKEN=$(curl -s localhost:8082/api/auth/login \
@@ -37,7 +37,7 @@ curl -si localhost:8083/api/transactions \
             {"code": "AFF-32-423", "unitPrice": 99, "quantity": 1}]}'
 ```
 
-The response is the transaction. A declined one also has `"declineReason": "issuer_declined"`:
+The response is the transaction. A declined one also has a `declineReason`: `issuer_declined` when the bank declined it, `bank_unavailable` when the bank could not be reached or gave no valid answer within 8 s:
 
 ```
 {"id": "019…", "merchantId": 1, "amount": 1299, "status": "approved", "bank": "bank1",
@@ -46,12 +46,15 @@ The response is the transaction. A declined one also has `"declineReason": "issu
 
 | Status | Body | When |
 |---|---|---|
-| 201 | the transaction, header `Location: /api/transactions/{id}` | the bank approved or declined the charge (`status`) |
+| 201 | the transaction, header `Location: /api/transactions/{id}` | the charge is approved or declined (`status`, `declineReason`) |
 | 200 | the stored transaction, `approved`, `declined` or still `pending` | a charge with this `Idempotency-Key` was already made; the bank is not asked again |
 | 400 | `{"field": "…", "error": "required" \| "invalid" \| "too_large"}` | the `Idempotency-Key`, `pan`, `expiry` or `items` is missing or invalid; nothing is stored |
 | 400 | `{"error": "invalid request body"}` | the body is not valid JSON |
 | 400 | `{"error": "request not accepted by the bank"}` | the request does not fit the bank's format; the transaction stays `pending` |
 | 401 | `{"error": "missing or invalid token"}` | no valid token |
 | 403 | `{"error": "forbidden"}` | the user is not a merchant |
-| 502 | `{"error": "bank request failed"}` | the bank could not be reached or gave no valid answer within 8 s; the transaction stays `pending` |
 | 500 | `{"error": "charge failed"}` | any other error, such as the database |
+
+## Known limitation
+
+A charge declined as `bank_unavailable` after it was sent to the bank may still be approved by the bank later. To keep the services simple, it is not reversed; bank-communication logs such a late response, see its README.

@@ -3,7 +3,9 @@ package server_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -84,11 +86,13 @@ func TestAuthorize_errors(t *testing.T) {
 		body       string
 		authorizer server.Authorizer
 		wantStatus int
+		wantError  string
 	}{
 		{
 			name:       "malformed body",
 			body:       `{"pan":`,
 			wantStatus: http.StatusBadRequest,
+			wantError:  "invalid request body",
 		},
 		{
 			name: "request rejected by the bank's format",
@@ -97,14 +101,25 @@ func TestAuthorize_errors(t *testing.T) {
 				return bank.Response{}, errors.Join(bank.ErrInvalidRequest, errors.New("h2h: invalid pan (DE2)"))
 			}),
 			wantStatus: http.StatusBadRequest,
+			wantError:  "bank: invalid request\nh2h: invalid pan (DE2)",
 		},
 		{
-			name: "bank call failed",
+			name: "bank unavailable",
 			body: validBody,
 			authorizer: authorizerFunc(func(context.Context, bank.Request) (bank.Response, error) {
-				return bank.Response{}, errors.New("no connections (online)")
+				return bank.Response{}, fmt.Errorf("%w: get h2h connection: no connections (online)", bank.ErrUnavailable)
+			}),
+			wantStatus: http.StatusServiceUnavailable,
+			wantError:  "bank unavailable",
+		},
+		{
+			name: "invalid bank response",
+			body: validBody,
+			authorizer: authorizerFunc(func(context.Context, bank.Request) (bank.Response, error) {
+				return bank.Response{}, errors.New("h2h sale response has rrn 000000000000, want 12JSWD232L1F")
 			}),
 			wantStatus: http.StatusBadGateway,
+			wantError:  "bank request failed",
 		},
 	}
 	for _, tc := range tests {
@@ -114,7 +129,11 @@ func TestAuthorize_errors(t *testing.T) {
 			rec, logs := post(t, tc.authorizer, tc.body)
 
 			assert.Equal(t, tc.wantStatus, rec.Code)
-			require.Contains(t, rec.Body.String(), `"error"`)
+			var body struct {
+				Error string `json:"error"`
+			}
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+			assert.Equal(t, tc.wantError, body.Error)
 			assert.NotContains(t, logs, "3650788453316173", "the card number must never be logged")
 		})
 	}

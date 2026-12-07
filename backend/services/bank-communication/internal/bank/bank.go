@@ -9,10 +9,15 @@ import (
 	"strings"
 )
 
-// ErrInvalidRequest is returned when a request does not fit the format of the bank's protocol, so
-// it is not sent. The text of an error wrapping it goes back to the caller, so it must never
-// contain card data.
-var ErrInvalidRequest = errors.New("bank: invalid request")
+var (
+	// ErrInvalidRequest is returned when a request does not fit the format of the bank's protocol,
+	// so it is not sent. The text of an error wrapping it goes back to the caller, so it must never
+	// contain card data.
+	ErrInvalidRequest = errors.New("bank: invalid request")
+	// ErrUnavailable is returned when the bank cannot be reached or does not answer in time. A
+	// request that was sent may still be approved by the bank later.
+	ErrUnavailable = errors.New("bank: unavailable")
+)
 
 // Item is one cart item of a request.
 type Item struct {

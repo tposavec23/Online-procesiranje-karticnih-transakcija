@@ -63,7 +63,7 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 		return fmt.Errorf("ping database: %w", err)
 	}
 
-	transactions := transaction.NewService(postgres.NewTransactionRepository(pool), bank1)
+	transactions := transaction.NewService(postgres.NewTransactionRepository(pool), bank1, logger)
 	srv := &http.Server{
 		Addr:              ":" + cfg.port,
 		Handler:           server.New(logger, tokens, transactions),
