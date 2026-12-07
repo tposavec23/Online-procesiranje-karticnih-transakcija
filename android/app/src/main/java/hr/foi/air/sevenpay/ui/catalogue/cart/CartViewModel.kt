@@ -70,10 +70,8 @@ class CartViewModel(
 
     fun addToCart(article: Article, quantity: Int) {
 
-        if (isAdding) return
-        isAdding = true
-
         if (isAdding || _isConfirming.value) return
+        isAdding = true
 
         viewModelScope.launch {
             val message = try {
@@ -101,10 +99,9 @@ class CartViewModel(
     }
 
     fun removeFromCart(item: CartItem) {
-        if (isRemoving) return
-        isRemoving = true
 
         if (isRemoving || _isConfirming.value) return
+        isRemoving = true
 
         viewModelScope.launch {
             val message = try {
@@ -129,10 +126,8 @@ class CartViewModel(
 
     fun clearCart() {
 
-        if (isClearing) return
-        isClearing = true
-
         if (isClearing || _isConfirming.value) return
+        isClearing = true
 
         viewModelScope.launch {
             val message = try {
@@ -154,10 +149,8 @@ class CartViewModel(
 
     fun changeQuantity(item: CartItem, quantity: Int) {
 
-        if (quantity < 1 || isUpdating) return
-        isUpdating = true
-
         if (quantity < 1 || isUpdating || _isConfirming.value) return
+        isUpdating = true
 
         viewModelScope.launch {
             val message = try {
