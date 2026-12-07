@@ -34,4 +34,7 @@ interface CartApi {
         @Path("articleId") articleId: Int,
         @Body request: UpdateQuantityRequest
     ): Cart
+
+    @POST("api/cart/confirm")
+    suspend fun confirm(): Cart
 }
