@@ -14,6 +14,10 @@ type CartService struct {
 	repo *CartRepository
 }
 
+type InsufficientStockError struct {
+	Items []StockShortage
+}
+
 func NewCartService(repo *CartRepository) *CartService {
 	return &CartService{repo: repo}
 }
@@ -81,4 +85,8 @@ func (s *CartService) confirm(ctx context.Context, userID int) (Cart, error) {
 		return Cart{}, errCartEmpty
 	}
 	return cart, nil
+}
+
+func (e *InsufficientStockError) Error() string {
+	return fmt.Sprintf("insufficient stock for %d article(s)", len(e.Items))
 }
