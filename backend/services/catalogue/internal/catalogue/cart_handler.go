@@ -35,7 +35,8 @@ type addItemRequest struct {
 }
 
 type confirmErrorResponse struct {
-	Error string `json:"error"`
+	Error string          `json:"error"`
+	Items []StockShortage `json:"items,omitempty"`
 }
 
 func (h *CartHandler) getCart(w http.ResponseWriter, r *http.Request) {
@@ -172,6 +173,7 @@ func (h *CartHandler) updateItem(w http.ResponseWriter, r *http.Request) {
 
 func (h *CartHandler) confirmCart(w http.ResponseWriter, r *http.Request) {
 	user, ok := auth.UserFromContext(r.Context())
+	var stockErr *InsufficientStockError
 	if !ok {
 		http.Error(w, "missing or invalid token", http.StatusUnauthorized)
 		return
@@ -181,6 +183,8 @@ func (h *CartHandler) confirmCart(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, errCartEmpty):
 		writeJSONWithStatus(w, http.StatusConflict, confirmErrorResponse{Error: "cart_empty"})
+	case errors.As(err, &stockErr):
+		writeJSONWithStatus(w, http.StatusConflict, confirmErrorResponse{Error: "insufficient_stock", Items: stockErr.Items})
 	case err != nil:
 		log.Printf("confirm cart request: %v", err)
 		http.Error(w, "failed to confirm cart", http.StatusInternalServerError)
