@@ -15,3 +15,10 @@ type Cart struct {
 	Items      []CartItem `json:"items"`
 	TotalPrice int64      `json:"totalPrice"`
 }
+
+type StockShortage struct {
+	ArticleID int    `json:"articleId"`
+	Name      string `json:"name"`
+	Requested int    `json:"requested"`
+	Available int    `json:"available"`
+}
