@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/moov-io/iso8583"
 	"github.com/moov-io/iso8583-connection"
 
 	"sevenpay/backend/libs/h2h"
@@ -54,6 +55,7 @@ func New(addr, tid, mid string, location *time.Location, logger *slog.Logger) (*
 			connection.WithConnectionClosedHandler(func(*connection.Connection) {
 				logger.Info("h2h connection closed", "addr", addr)
 			}),
+			connection.InboundMessageHandler(handleLateResponse(logger)),
 		)
 	}
 	pool, err := connection.NewPool(factory, []string{addr},
@@ -84,8 +86,9 @@ func New(addr, tid, mid string, location *time.Location, logger *slog.Logger) (*
 
 // Authorize sends the request as a sale (1100) and returns the bank's decision (1110): only the
 // response code 00 approves the payment, any other code declines it. It waits for the response until
-// the deadline of ctx. An invalid request returns an error wrapping bank.ErrInvalidRequest; any other
-// error means no valid response arrived.
+// the deadline of ctx. An invalid request returns an error wrapping bank.ErrInvalidRequest; no
+// connection or no response before the deadline returns an error wrapping bank.ErrUnavailable; any
+// other error means the response was invalid.
 func (c *Client) Authorize(ctx context.Context, req bank.Request) (bank.Response, error) {
 	now := time.Now().In(c.location)
 	sale := h2h.Sale{
@@ -108,7 +111,7 @@ func (c *Client) Authorize(ctx context.Context, req bank.Request) (bank.Response
 
 	conn, err := c.pool.Get()
 	if err != nil {
-		return bank.Response{}, fmt.Errorf("get h2h connection: %w", err)
+		return bank.Response{}, fmt.Errorf("%w: get h2h connection: %w", bank.ErrUnavailable, err)
 	}
 	var sendOptions []connection.Option
 	if deadline, ok := ctx.Deadline(); ok {
@@ -116,7 +119,7 @@ func (c *Client) Authorize(ctx context.Context, req bank.Request) (bank.Response
 	}
 	reply, err := conn.Send(msg, sendOptions...)
 	if err != nil {
-		return bank.Response{}, fmt.Errorf("send h2h sale %s: %w", sale.RRN, err)
+		return bank.Response{}, fmt.Errorf("%w: send h2h sale %s: %w", bank.ErrUnavailable, sale.RRN, err)
 	}
 
 	resp, err := h2h.ParseSaleResponse(reply)
@@ -141,6 +144,24 @@ func (c *Client) Authorize(ctx context.Context, req bank.Request) (bank.Response
 	isApproved := resp.ResponseCode == h2h.CodeApproved
 
 	return bank.Response{IsApproved: isApproved, ResponseCode: resp.ResponseCode, AuthCode: resp.AuthCode}, nil
+}
+
+// handleLateResponse logs a response that arrives after its sale has timed out. The sale was already
+// reported as bank unavailable, so a late approval means the card was charged and the money must be
+// refunded by hand.
+func handleLateResponse(logger *slog.Logger) func(*connection.Connection, *iso8583.Message) {
+	return func(_ *connection.Connection, msg *iso8583.Message) {
+		resp, err := h2h.ParseSaleResponse(msg)
+		if err != nil {
+			logger.Warn("unexpected h2h message", "error", err)
+			return
+		}
+		if resp.ResponseCode == h2h.CodeApproved {
+			logger.Error("late h2h sale approval, refund it by hand", "sale", resp)
+			return
+		}
+		logger.Warn("late h2h sale response", "sale", resp)
+	}
 }
 
 // Close stops reconnecting and closes the connection, waiting for sales in progress. Errors while

@@ -45,4 +45,9 @@ curl -s localhost:8084/api/authorizations -d '{
 | 200 | `{"result": "approved", "responseCode": "00", "authCode": "AB12CD"}` | the bank approved the payment |
 | 200 | `{"result": "declined", "responseCode": "51"}` | the bank declined the payment: every response code other than `00` |
 | 400 | `{"error": "…"}` | the request is malformed or does not fit the bank's format |
-| 502 | `{"error": "bank request failed"}` | no valid answer: the bank is unreachable or did not answer within 5 s |
+| 503 | `{"error": "bank unavailable"}` | the bank cannot be reached or did not answer within 5 s |
+| 502 | `{"error": "bank request failed"}` | the bank's answer was invalid |
+
+## Known limitation
+
+When a sale was sent but the bank did not answer within 5 s, the service reports the bank as unavailable, though the bank may still approve the sale. To keep the service simple, such a sale is not reversed: a late approval is normally logged as an error with its RRN, so the charge can be found and refunded by hand. Reversing it automatically (Void Sale 1420/1430 from the H2H specification) is not implemented.

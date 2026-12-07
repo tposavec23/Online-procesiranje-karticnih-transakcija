@@ -55,6 +55,11 @@ func handleAuthorize(logger *slog.Logger, authorizer Authorizer) http.Handler {
 			writeError(w, logger, http.StatusBadRequest, err.Error())
 			return
 		}
+		if errors.Is(err, bank.ErrUnavailable) {
+			logger.Error("bank unavailable", "request", req, "error", err)
+			writeError(w, logger, http.StatusServiceUnavailable, "bank unavailable")
+			return
+		}
 		if err != nil {
 			logger.Error("authorize payment", "request", req, "error", err)
 			writeError(w, logger, http.StatusBadGateway, "bank request failed")
