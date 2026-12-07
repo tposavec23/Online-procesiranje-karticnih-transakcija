@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 rootProject.name = "SevenPay"
 include(":app")
 include(":core")
+include(":card-manual")

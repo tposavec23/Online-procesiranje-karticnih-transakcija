@@ -1,0 +1,60 @@
+# transaction
+
+Service `transaction` charges a card for the items of a merchant's sale. It stores the charge as a `pending` transaction, asks Bank 1 to authorize it through the bank-communication service and sets it to `approved` or `declined` by the bank's decision, or to `declined` when the bank cannot be reached. Only the last four digits of the card number are stored.
+
+## Configuration
+
+Every variable is required; the service does not start if one is missing or has an invalid value.
+
+| Variable | Local value | Meaning |
+|---|---|---|
+| `PORT` | `8083` | port of the HTTP API |
+| `DATABASE_URL` | `postgres://sevenpay_admin:<password>@localhost:5433/sevenpay` | database with the `transaction` schema (`backend/docker/postgres/init`) |
+| `JWT_SECRET` | same as in the account service | secret that verifies the merchant's token, at least 32 bytes |
+| `BANK_COMMUNICATION_1_URL` | `http://localhost:8084` | base URL of the bank-communication service of Bank 1 |
+
+## Running locally
+
+Start Bank simulator 1 and bank-communication as described in `backend/services/bank-communication/README.md`, and the account service with the same `JWT_SECRET`. Then from this folder:
+
+```
+PORT=8083 DATABASE_URL=postgres://sevenpay_admin:<password>@localhost:5433/sevenpay \
+JWT_SECRET=<secret> BANK_COMMUNICATION_1_URL=http://localhost:8084 go run ./cmd/transaction
+```
+
+## API
+
+`POST /api/transactions` needs a merchant's token and an `Idempotency-Key` header with a UUID. Send a request again with the same key only when its outcome is unknown (a connection error, 500 or a `pending` transaction); after a final answer, `approved`, `declined` or any 400, the next attempt gets a new key. Amounts are in cents and `expiry` is YYMM; the service adds up the items into the amount.
+
+```
+TOKEN=$(curl -s localhost:8082/api/auth/login \
+  -d '{"username": "akovac", "password": "trgovac123"}' | jq -r .token)
+
+curl -si localhost:8083/api/transactions \
+  -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $(uuidgen)" -d '{
+  "pan": "3650788453316173", "expiry": "2812",
+  "items": [{"code": "123456-7890", "unitPrice": 400, "quantity": 3},
+            {"code": "AFF-32-423", "unitPrice": 99, "quantity": 1}]}'
+```
+
+The response is the transaction. A declined one also has a `declineReason`: `issuer_declined` when the bank declined it, `bank_unavailable` when the bank could not be reached or gave no valid answer within 8 s:
+
+```
+{"id": "019…", "merchantId": 1, "amount": 1299, "status": "approved", "bank": "bank1",
+ "cardLast4": "6173", "createdAt": "…", "updatedAt": "…"}
+```
+
+| Status | Body | When |
+|---|---|---|
+| 201 | the transaction, header `Location: /api/transactions/{id}` | the charge is approved or declined (`status`, `declineReason`) |
+| 200 | the stored transaction, `approved`, `declined` or still `pending` | a charge with this `Idempotency-Key` was already made; the bank is not asked again |
+| 400 | `{"field": "…", "error": "required" \| "invalid" \| "too_large"}` | the `Idempotency-Key`, `pan`, `expiry` or `items` is missing or invalid; nothing is stored |
+| 400 | `{"error": "invalid request body"}` | the body is not valid JSON |
+| 400 | `{"error": "request not accepted by the bank"}` | the request does not fit the bank's format; the transaction stays `pending` |
+| 401 | `{"error": "missing or invalid token"}` | no valid token |
+| 403 | `{"error": "forbidden"}` | the user is not a merchant |
+| 500 | `{"error": "charge failed"}` | any other error, such as the database |
+
+## Known limitation
+
+A charge declined as `bank_unavailable` after it was sent to the bank may still be approved by the bank later. To keep the services simple, it is not reversed; bank-communication logs such a late response, see its README.

@@ -38,6 +38,8 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    // Ways of entering a card are found at runtime (ServiceLoader), so the app code does not know these modules.
+    runtimeOnly(project(":card-manual"))
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
