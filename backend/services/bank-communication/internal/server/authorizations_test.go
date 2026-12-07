@@ -48,7 +48,7 @@ func TestAuthorize_approved(t *testing.T) {
 	authorizer := authorizerFunc(func(ctx context.Context, req bank.Request) (bank.Response, error) {
 		gotReq = req
 		gotDeadline, _ = ctx.Deadline()
-		return bank.Response{ResponseCode: "00", AuthCode: "AB12CD"}, nil
+		return bank.Response{IsApproved: true, ResponseCode: "00", AuthCode: "AB12CD"}, nil
 	})
 
 	rec, _ := post(t, authorizer, validBody)
@@ -61,6 +61,19 @@ func TestAuthorize_approved(t *testing.T) {
 	}}
 	assert.Equal(t, want, gotReq)
 	assert.WithinDuration(t, time.Now().Add(5*time.Second), gotDeadline, time.Second, "the bank call must have a deadline")
+}
+
+func TestAuthorize_declined(t *testing.T) {
+	t.Parallel()
+
+	authorizer := authorizerFunc(func(context.Context, bank.Request) (bank.Response, error) {
+		return bank.Response{IsApproved: false, ResponseCode: "51"}, nil
+	})
+
+	rec, _ := post(t, authorizer, validBody)
+
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.JSONEq(t, `{"result":"declined","responseCode":"51"}`, rec.Body.String())
 }
 
 func TestAuthorize_errors(t *testing.T) {

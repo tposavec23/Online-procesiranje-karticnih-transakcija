@@ -16,7 +16,14 @@ type Status string
 const (
 	StatusPending  Status = "pending"
 	StatusApproved Status = "approved"
+	StatusDeclined Status = "declined"
 )
+
+// DeclineReason is why a transaction was declined. It is empty for a transaction that is not declined.
+type DeclineReason string
+
+// DeclineReasonIssuerDeclined means the bank declined the charge.
+const DeclineReasonIssuerDeclined DeclineReason = "issuer_declined"
 
 // Bank is the bank that charges the card of a transaction.
 type Bank string
@@ -29,14 +36,15 @@ type Amount int64
 
 // Transaction is a charge stored in the database.
 type Transaction struct {
-	ID         uuid.UUID
-	MerchantID int
-	Amount     Amount
-	Status     Status
-	Bank       Bank
-	CardLast4  string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	ID            uuid.UUID
+	MerchantID    int
+	Amount        Amount
+	Status        Status
+	DeclineReason DeclineReason
+	Bank          Bank
+	CardLast4     string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // PendingTransaction is a new charge that is not stored yet. Repository stores it with the status pending.
@@ -55,13 +63,18 @@ type Repository interface {
 	CreateOrGet(ctx context.Context, t PendingTransaction) (tx Transaction, created bool, err error)
 	// Approve changes a pending transaction to approved and returns it. It fails if the transaction is not pending.
 	Approve(ctx context.Context, id uuid.UUID) (Transaction, error)
+	// Decline changes a pending transaction to declined with the reason and returns it. It fails if the transaction
+	// is not pending.
+	Decline(ctx context.Context, id uuid.UUID, reason DeclineReason) (Transaction, error)
 }
 
 var (
 	// ErrBankInvalidRequest is returned when the bank does not accept the format of the request, so nothing was
 	// charged.
 	ErrBankInvalidRequest = errors.New("transaction: request does not fit the bank's format")
-	// ErrBankFailed is returned when the bank could not be reached or did not approve the payment.
+	// ErrBankDeclined is returned by an Authorizer when the bank declines the payment.
+	ErrBankDeclined = errors.New("transaction: the bank declined the charge")
+	// ErrBankFailed is returned when the bank could not be reached or did not give a valid answer.
 	ErrBankFailed = errors.New("transaction: bank request failed")
 )
 

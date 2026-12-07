@@ -29,9 +29,10 @@ type Request struct {
 	Items  []Item
 }
 
-// Response is the bank's approval of a request. A payment that is not approved is returned as an
-// error instead.
+// Response is the bank's decision on a request. ResponseCode is the bank's own code; AuthCode is set
+// only when the payment is approved.
 type Response struct {
+	IsApproved   bool
 	ResponseCode string
 	AuthCode     string
 }

@@ -33,7 +33,7 @@ func handleAuthorize(logger *slog.Logger, authorizer Authorizer) http.Handler {
 	type response struct {
 		Result       string `json:"result"`
 		ResponseCode string `json:"responseCode"`
-		AuthCode     string `json:"authCode"`
+		AuthCode     string `json:"authCode,omitempty"`
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -61,7 +61,10 @@ func handleAuthorize(logger *slog.Logger, authorizer Authorizer) http.Handler {
 			return
 		}
 
-		// Authorize returns a response only for an approved payment.
-		writeJSON(w, logger, http.StatusOK, response{Result: "approved", ResponseCode: resp.ResponseCode, AuthCode: resp.AuthCode})
+		result := "declined"
+		if resp.IsApproved {
+			result = "approved"
+		}
+		writeJSON(w, logger, http.StatusOK, response{Result: result, ResponseCode: resp.ResponseCode, AuthCode: resp.AuthCode})
 	})
 }

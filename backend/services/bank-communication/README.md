@@ -35,7 +35,7 @@ BANK_TID=TT000008 BANK_MID=TMP000000000001 go run ./cmd/bank-communication
 
 ```
 curl -s localhost:8084/api/authorizations -d '{
-  "pan": "3650788453316173", "expiry": "2705", "amount": 1299,
+  "pan": "3650788453316173", "expiry": "2812", "amount": 1299,
   "items": [{"code": "123456-7890", "unitPrice": 400, "quantity": 3},
             {"code": "AFF-32-423", "unitPrice": 99, "quantity": 1}]}'
 ```
@@ -43,5 +43,6 @@ curl -s localhost:8084/api/authorizations -d '{
 | Status | Body | When |
 |---|---|---|
 | 200 | `{"result": "approved", "responseCode": "00", "authCode": "AB12CD"}` | the bank approved the payment |
+| 200 | `{"result": "declined", "responseCode": "51"}` | the bank declined the payment: every response code other than `00` |
 | 400 | `{"error": "…"}` | the request is malformed or does not fit the bank's format |
-| 502 | `{"error": "bank request failed"}` | any other outcome: the bank is unreachable, did not answer within 5 s, or did not approve |
+| 502 | `{"error": "bank request failed"}` | no valid answer: the bank is unreachable or did not answer within 5 s |

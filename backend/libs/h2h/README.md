@@ -193,7 +193,7 @@ replace sevenpay/backend/libs/h2h => ../../libs/h2h
 | `RRN` (DE37), `TID` (DE41), `MID` (DE42) | 12, 8 and 15 characters of `0-9 A-Z a-z _` |
 | `Currency` (DE49) | 1–999 |
 | `Products` (DE63) | 1–10 items; code of 1–32 printable ASCII characters without `#` and `;`; price 0–999,999,999,999; quantity 0–999,999; when reading, every item must be `code#`, 12 + 6 digits and `;` |
-| `ResponseCode` (DE39) | not in a request; in a response 2 characters of `0-9 A-Z a-z _`, any value (the service rejects unknown codes) |
+| `ResponseCode` (DE39) | not in a request; in a response 2 characters of `0-9 A-Z a-z _`, any value (bank-communication approves only `00` and treats every other code as declined) |
 | `AuthCode` (DE38) | not in a request; in a response 6 characters with `00`, otherwise empty |
 
 The module checks only the shape of a message, not its meaning: not a valid card number, not items adding up to the amount, and not that a 1110 repeats the fields of its 1100; the services check those themselves. Its errors name the field but never contain the card number or the expiry date.

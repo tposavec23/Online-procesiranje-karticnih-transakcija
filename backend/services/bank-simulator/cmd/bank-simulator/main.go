@@ -1,4 +1,5 @@
-// Command bank-simulator simulates Bank 1: an H2H (ISO 8583) server that approves every sale.
+// Command bank-simulator simulates Bank 1: an H2H (ISO 8583) server that approves or declines sales by
+// fixed rules.
 package main
 
 import (
