@@ -7,6 +7,7 @@ import (
 )
 
 var errInvalidQuantity = errors.New("quantity must be at least 1")
+var errCartEmpty = errors.New("cart is empty")
 
 // CartService holds the cart rules.
 type CartService struct {
@@ -69,4 +70,15 @@ func (s *CartService) updateQuantity(ctx context.Context, userID, articleID, qua
 		return Cart{}, fmt.Errorf("update item quantity: %w", err)
 	}
 	return s.fetchCart(ctx, userID)
+}
+
+func (s *CartService) confirm(ctx context.Context, userID int) (Cart, error) {
+	cart, err := s.fetchCart(ctx, userID)
+	if err != nil {
+		return Cart{}, fmt.Errorf("load cart for confirmation: %w", err)
+	}
+	if len(cart.Items) == 0 {
+		return Cart{}, errCartEmpty
+	}
+	return cart, nil
 }
