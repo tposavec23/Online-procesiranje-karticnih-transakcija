@@ -27,6 +27,14 @@ type CreateUserInput struct {
 	Role      Role
 }
 
+type UpdateUserInput struct {
+	ID        int
+	FirstName string
+	LastName  string
+	Username  string
+	Password  string
+}
+
 func NewAuthService(repo *UserRepository) *AuthService {
 	return &AuthService{repo: repo}
 }
@@ -90,6 +98,25 @@ func (s *UserService) updateRole(ctx context.Context, actorID, id int, role Role
 		}
 		return nil
 	})
+}
+
+func (s *UserService) updateUser(ctx context.Context, in UpdateUserInput) (User, error) {
+	u := User{
+		ID:        in.ID,
+		FirstName: in.FirstName,
+		LastName:  in.LastName,
+		Username:  in.Username,
+	}
+
+	if in.Password != "" {
+		hash, err := hashPassword(in.Password)
+		if err != nil {
+			return User{}, err
+		}
+		u.PasswordHash = hash
+	}
+
+	return s.repo.update(ctx, u)
 }
 
 func hashPassword(password string) (string, error) {

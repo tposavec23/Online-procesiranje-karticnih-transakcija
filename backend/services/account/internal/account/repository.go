@@ -140,3 +140,29 @@ func (r *UserRepository) updateRole(
 	}
 	return u, nil
 }
+
+func (r *UserRepository) update(ctx context.Context, u User) (User, error) {
+	var updated User
+	err := r.db.QueryRow(ctx, `
+		UPDATE account.users
+		SET first_name = $1,
+		    last_name = $2,
+		    username = $3,
+		    password_hash = COALESCE(NULLIF($4, ''), password_hash),
+		    updated_at = CURRENT_TIMESTAMP
+		WHERE user_id = $5
+		RETURNING user_id, first_name, last_name, username, role, active`,
+		u.FirstName, u.LastName, u.Username, u.PasswordHash, u.ID).
+		Scan(&updated.ID, &updated.FirstName, &updated.LastName, &updated.Username, &updated.Role, &updated.Active)
+
+	if isUniqueViolation(err) {
+		return User{}, errUsernameTaken
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, errUserNotFound
+	}
+	if err != nil {
+		return User{}, fmt.Errorf("update user: %w", err)
+	}
+	return updated, nil
+}

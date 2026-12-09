@@ -32,6 +32,13 @@ type createUserRequest struct {
 type updateRoleRequest struct {
 	Role Role `json:"role"`
 }
+
+type updateUserRequest struct {
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	Username  string `json:"username"`
+	Password  string `json:"password"`
+}
 type Handler struct {
 	auth   *AuthService
 	tokens *auth.Tokens
@@ -181,10 +188,38 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Saving the changes is added in WBL-143.
-	writeError(w, http.StatusNotImplemented, "not implemented")
-}
+	var req updateUserRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
 
+	// Validation of the fields is added in WBL-139.
+
+	user, err := h.users.updateUser(r.Context(), UpdateUserInput{
+		ID:        id,
+		FirstName: req.FirstName,
+		LastName:  req.LastName,
+		Username:  req.Username,
+		Password:  req.Password,
+	})
+	if errors.Is(err, errUsernameTaken) {
+		writeFieldError(w, http.StatusConflict,
+			&validationError{Field: "username", Code: "username_taken"})
+		return
+	}
+	if errors.Is(err, errUserNotFound) {
+		writeError(w, http.StatusNotFound, "user not found")
+		return
+	}
+	if err != nil {
+		log.Printf("update user: %v", err)
+		writeError(w, http.StatusInternalServerError, "failed to update user")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, user)
+}
 func writeJSON(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
