@@ -48,6 +48,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/users", admin(http.HandlerFunc(h.listUsers)))
 	mux.Handle("POST /api/users", admin(http.HandlerFunc(h.createUser)))
 	mux.Handle("PATCH /api/users/{id}/role", admin(http.HandlerFunc(h.updateRole)))
+	mux.Handle("PATCH /api/users/{id}", admin(http.HandlerFunc(h.updateUser)))
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
@@ -168,6 +169,20 @@ func (h *Handler) updateRole(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, user)
+
+	// Saving the changes is added in WBL-143.
+	writeError(w, http.StatusNotImplemented, "not implemented")
+}
+
+func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid user id")
+		return
+	}
+
+	// Saving the changes is added in WBL-143.
+	writeError(w, http.StatusNotImplemented, "not implemented")
 }
 
 func writeJSON(w http.ResponseWriter, status int, data any) {
