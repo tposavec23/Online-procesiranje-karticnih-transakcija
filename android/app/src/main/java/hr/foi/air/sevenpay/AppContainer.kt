@@ -1,6 +1,6 @@
 package hr.foi.air.sevenpay
 
-import hr.foi.air.sevenpay.core.cardinput.CardInput
+import hr.foi.air.sevenpay.cardinput.CardInput
 import hr.foi.air.sevenpay.core.data.AccountRepository
 import hr.foi.air.sevenpay.core.data.CartRepository
 import hr.foi.air.sevenpay.core.data.CatalogueRepository

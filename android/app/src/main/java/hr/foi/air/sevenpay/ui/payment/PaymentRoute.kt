@@ -12,7 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import hr.foi.air.sevenpay.core.cardinput.CardInput
+import hr.foi.air.sevenpay.cardinput.CardInput
 import hr.foi.air.sevenpay.core.model.Card
 import hr.foi.air.sevenpay.core.model.Cart
 

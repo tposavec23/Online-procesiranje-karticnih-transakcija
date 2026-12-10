@@ -1,4 +1,4 @@
-package hr.foi.air.sevenpay.core.cardinput
+package hr.foi.air.sevenpay.cardinput
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
