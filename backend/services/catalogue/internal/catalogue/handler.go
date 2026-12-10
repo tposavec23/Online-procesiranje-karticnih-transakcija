@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 const (
@@ -43,7 +44,9 @@ func (h *Handler) listArticles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	articles, err := h.service.fetchAll(r.Context(), limit, offset)
+	search := strings.TrimSpace(r.URL.Query().Get("q"))
+
+	articles, err := h.service.fetchAll(r.Context(), search, limit, offset)
 	if err != nil {
 		log.Printf("list articles: %v", err)
 		http.Error(w, "failed to fetch articles", http.StatusInternalServerError)
