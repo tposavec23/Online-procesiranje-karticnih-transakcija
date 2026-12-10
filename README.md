@@ -13,6 +13,7 @@ android/                       Android aplikacija (Kotlin)
   card-input/                  Načini unosa kartice pri naplati
     api/                       Sučelje koje realizira svaki način unosa
     manual/                    Ručni unos kartice
+    camera/                    Skeniranje kartice kamerom
 backend/                       Backend (Go)
   services/
     account/                   Account management service
