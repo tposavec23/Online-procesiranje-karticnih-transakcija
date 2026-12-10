@@ -36,8 +36,14 @@ func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
-func (r *ArticleRepository) fetchAll(ctx context.Context, limit, offset int) ([]Article, error) {
-	rows, err := r.db.Query(ctx, articleQuery+` ORDER BY a.code LIMIT $1 OFFSET $2`, limit, offset)
+func (r *ArticleRepository) fetchAll(ctx context.Context, search string, limit, offset int) ([]Article, error) {
+	// An empty search gives the pattern %%, which matches every article.
+	pattern := "%" + escapeLike(search) + "%"
+
+	rows, err := r.db.Query(ctx, articleQuery+`
+		WHERE a.name ILIKE $1 OR a.code ILIKE $1
+		ORDER BY a.code
+		LIMIT $2 OFFSET $3`, pattern, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("query articles: %w", err)
 	}
