@@ -203,7 +203,7 @@ fun CreateUserScreen(
 }
 
 @Composable
-private fun FormField(
+internal fun FormField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
