@@ -6,15 +6,15 @@ import hr.foi.air.sevenpay.core.exception.InvalidCredentialsException
 import hr.foi.air.sevenpay.core.model.Role
 import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.core.network.AccountApi
-import hr.foi.air.sevenpay.core.network.ApiFieldError
-import hr.foi.air.sevenpay.core.network.CreateUserRequest
-import hr.foi.air.sevenpay.core.network.LoginRequest
 import hr.foi.air.sevenpay.core.network.SessionManager
+import hr.foi.air.sevenpay.core.network.model.ApiFieldError
+import hr.foi.air.sevenpay.core.network.model.CreateUserRequest
+import hr.foi.air.sevenpay.core.network.model.LoginRequest
 import retrofit2.HttpException
 import hr.foi.air.sevenpay.core.exception.OwnRoleChangeException
 import hr.foi.air.sevenpay.core.exception.RoleChangeForbiddenException
 import hr.foi.air.sevenpay.core.exception.UserNotFoundException
-import hr.foi.air.sevenpay.core.network.UpdateRoleRequest
+import hr.foi.air.sevenpay.core.network.model.UpdateRoleRequest
 
 interface AccountRepository {
     suspend fun login(username: String, password: String): User

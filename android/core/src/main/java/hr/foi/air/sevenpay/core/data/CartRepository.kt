@@ -7,10 +7,10 @@ import hr.foi.air.sevenpay.core.exception.CartEmptyException
 import hr.foi.air.sevenpay.core.exception.InsufficientStockException
 import hr.foi.air.sevenpay.core.exception.OutOfStockException
 import hr.foi.air.sevenpay.core.model.Cart
-import hr.foi.air.sevenpay.core.network.AddToCartRequest
 import hr.foi.air.sevenpay.core.network.CartApi
-import hr.foi.air.sevenpay.core.network.ConfirmErrorResponse
-import hr.foi.air.sevenpay.core.network.UpdateQuantityRequest
+import hr.foi.air.sevenpay.core.network.model.AddToCartRequest
+import hr.foi.air.sevenpay.core.network.model.ConfirmErrorResponse
+import hr.foi.air.sevenpay.core.network.model.UpdateQuantityRequest
 import retrofit2.HttpException
 
 interface CartRepository {

@@ -1,4 +1,4 @@
-package hr.foi.air.sevenpay.core.network
+package hr.foi.air.sevenpay.core.network.model
 
 // No amount: the transaction service adds it up from the items.
 data class ChargeRequest(
