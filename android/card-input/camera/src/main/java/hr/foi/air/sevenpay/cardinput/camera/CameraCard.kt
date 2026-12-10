@@ -41,12 +41,13 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import hr.foi.air.sevenpay.core.model.Card
 
 // Width to height of a payment card, so the camera view has the shape of the card it looks for.
 private const val CARD_ASPECT_RATIO = 1.586f
 
 @Composable
-internal fun CameraCard(modifier: Modifier) {
+internal fun CameraCard(modifier: Modifier, onCardChange: (Card?) -> Unit) {
     val context = LocalContext.current
     var hasPermission by remember { mutableStateOf(context.hasCameraPermission()) }
     var isPermanentlyDenied by remember { mutableStateOf(false) }
@@ -62,7 +63,7 @@ internal fun CameraCard(modifier: Modifier) {
     }
 
     if (hasPermission) {
-        Scanning(modifier = modifier)
+        Scanning(onCardFound = onCardChange, modifier = modifier)
     } else {
         PermissionRequest(
             isPermanentlyDenied = isPermanentlyDenied,
@@ -77,13 +78,13 @@ internal fun CameraCard(modifier: Modifier) {
 }
 
 @Composable
-private fun Scanning(modifier: Modifier) {
+private fun Scanning(onCardFound: (Card) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scanner = remember { CardScanner() }
 
     LaunchedEffect(lifecycleOwner) {
-        scanner.show(context, lifecycleOwner)
+        onCardFound(scanner.scan(context, lifecycleOwner))
     }
 
     Column(modifier = modifier) {

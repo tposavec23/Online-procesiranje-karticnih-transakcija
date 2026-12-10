@@ -10,6 +10,6 @@ class CameraCardInput : CardInput {
 
     @Composable
     override fun Content(modifier: Modifier, onCardChange: (Card?) -> Unit) {
-        CameraCard(modifier = modifier)
+        CameraCard(modifier = modifier, onCardChange = onCardChange)
     }
 }
