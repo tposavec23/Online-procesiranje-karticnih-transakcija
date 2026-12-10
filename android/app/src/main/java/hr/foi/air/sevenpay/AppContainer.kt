@@ -14,7 +14,7 @@ import hr.foi.air.sevenpay.core.network.ApiClient
 import java.util.ServiceLoader
 
 class AppContainer {
-    val sessionManager = SessionManager()
+    private val sessionManager = SessionManager()
     private val apiClient = ApiClient(sessionManager)
 
     val accountRepository: AccountRepository by lazy { NetworkAccountRepository(apiClient.accountApi, sessionManager) }

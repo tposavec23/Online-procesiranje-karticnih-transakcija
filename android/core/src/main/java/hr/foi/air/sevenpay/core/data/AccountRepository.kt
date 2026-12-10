@@ -22,6 +22,9 @@ interface AccountRepository {
     suspend fun createUser(request: CreateUserRequest): User
 
     suspend fun updateRole(id: Int, role: Role): User
+
+    fun logout()
+    var onSessionExpired: (() -> Unit)?
 }
 
 class NetworkAccountRepository(
@@ -69,4 +72,14 @@ class NetworkAccountRepository(
             throw e
         }
     }
+
+    override fun logout() {
+        sessionManager.clear()
+    }
+
+    override var onSessionExpired: (() -> Unit)?
+        get() = sessionManager.onSessionExpired
+        set(value) {
+            sessionManager.onSessionExpired = value
+        }
 }
