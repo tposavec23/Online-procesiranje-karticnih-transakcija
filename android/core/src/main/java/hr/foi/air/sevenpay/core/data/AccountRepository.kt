@@ -13,8 +13,10 @@ import hr.foi.air.sevenpay.core.network.SessionManager
 import retrofit2.HttpException
 import hr.foi.air.sevenpay.core.exception.OwnRoleChangeException
 import hr.foi.air.sevenpay.core.exception.RoleChangeForbiddenException
+import hr.foi.air.sevenpay.core.exception.UpdateUserException
 import hr.foi.air.sevenpay.core.exception.UserNotFoundException
 import hr.foi.air.sevenpay.core.network.UpdateRoleRequest
+import hr.foi.air.sevenpay.core.network.UpdateUserRequest
 
 interface AccountRepository {
     suspend fun login(username: String, password: String): User
@@ -22,6 +24,14 @@ interface AccountRepository {
     suspend fun createUser(request: CreateUserRequest): User
 
     suspend fun updateRole(id: Int, role: Role): User
+
+    suspend fun updateUser(
+        id: Int,
+        firstName: String,
+        lastName: String,
+        username: String,
+        newPassword: String?
+    ): User
 
     fun logout()
     var onSessionExpired: (() -> Unit)?
@@ -71,6 +81,32 @@ class NetworkAccountRepository(
             }
             throw e
         }
+    }
+
+    override suspend fun updateUser(
+        id: Int,
+        firstName: String,
+        lastName: String,
+        username: String,
+        newPassword: String?
+    ): User {
+        try {
+            return api.updateUser(id, UpdateUserRequest(firstName, lastName, username, newPassword))
+        } catch (e: HttpException) {
+            when (e.code()) {
+                400, 409 -> {
+                    val apiError = parseFieldError(e)
+                    throw UpdateUserException(apiError?.field, apiError?.error ?: "unknown")
+                }
+                404 -> throw UserNotFoundException()
+            }
+            throw e
+        }
+    }
+
+    private fun parseFieldError(e: HttpException): ApiFieldError? {
+        val body = e.response()?.errorBody()?.string() ?: return null
+        return runCatching { Gson().fromJson(body, ApiFieldError::class.java) }.getOrNull()
     }
 
     override fun logout() {

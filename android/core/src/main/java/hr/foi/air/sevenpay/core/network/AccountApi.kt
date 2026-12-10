@@ -21,4 +21,10 @@ interface AccountApi {
         @Path("id") id: Int,
         @Body request: UpdateRoleRequest
     ): User
+
+    @PATCH("api/users/{id}")
+    suspend fun updateUser(
+        @Path("id") id: Int,
+        @Body request: UpdateUserRequest
+    ): User
 }
