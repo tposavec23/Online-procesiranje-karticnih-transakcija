@@ -24,6 +24,7 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(project(":card-input:api"))
+    implementation(project(":card-input:ui"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.activity.compose)

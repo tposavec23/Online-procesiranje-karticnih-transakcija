@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +42,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import hr.foi.air.sevenpay.cardinput.ui.CardForm
 import hr.foi.air.sevenpay.core.model.Card
 
 // Width to height of a payment card, so the camera view has the shape of the card it looks for.
@@ -63,7 +65,7 @@ internal fun CameraCard(modifier: Modifier, onCardChange: (Card?) -> Unit) {
     }
 
     if (hasPermission) {
-        Scanning(onCardFound = onCardChange, modifier = modifier)
+        CardScan(modifier = modifier, onCardChange = onCardChange)
     } else {
         PermissionRequest(
             isPermanentlyDenied = isPermanentlyDenied,
@@ -71,6 +73,26 @@ internal fun CameraCard(modifier: Modifier, onCardChange: (Card?) -> Unit) {
             onOpenSettings = {
                 val uri = Uri.fromParts("package", context.packageName, null)
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
+            },
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
+private fun CardScan(modifier: Modifier, onCardChange: (Card?) -> Unit) {
+    var scannedCard by remember { mutableStateOf<Card?>(null) }
+    val card = scannedCard
+
+    if (card == null) {
+        Scanning(onCardFound = { scannedCard = it }, modifier = modifier)
+    } else {
+        Confirmation(
+            scannedCard = card,
+            onCardChange = onCardChange,
+            onScanAgain = {
+                scannedCard = null
+                onCardChange(null)
             },
             modifier = modifier
         )
@@ -111,6 +133,49 @@ private fun Scanning(onCardFound: (Card) -> Unit, modifier: Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
+    }
+}
+
+// Only a confirmed card is passed on, so the payment button stays disabled until then and again after any edit.
+@Composable
+private fun Confirmation(
+    scannedCard: Card,
+    onCardChange: (Card?) -> Unit,
+    onScanAgain: () -> Unit,
+    modifier: Modifier
+) {
+    var card by remember { mutableStateOf<Card?>(scannedCard) }
+    var isConfirmed by remember { mutableStateOf(false) }
+
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        CardForm(
+            onCardChange = { edited ->
+                card = edited
+                if (isConfirmed) {
+                    isConfirmed = false
+                    onCardChange(null)
+                }
+            },
+            initialCard = scannedCard,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = {
+                isConfirmed = true
+                onCardChange(card)
+            },
+            enabled = card != null && !isConfirmed,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+        ) {
+            Text(if (isConfirmed) "Potvrđeno" else "Potvrdi", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+        TextButton(onClick = onScanAgain) {
+            Text("Skeniraj ponovno", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 

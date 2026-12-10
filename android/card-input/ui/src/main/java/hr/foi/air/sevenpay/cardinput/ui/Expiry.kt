@@ -1,15 +1,16 @@
-package hr.foi.air.sevenpay.cardinput.manual
+package hr.foi.air.sevenpay.cardinput.ui
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
-
-internal const val EXPIRY_LENGTH = 4
+import hr.foi.air.sevenpay.core.model.Card
 
 // Null until all four digits are typed.
 internal fun toYymm(mmyy: String): String? =
-    if (mmyy.length == EXPIRY_LENGTH) mmyy.substring(2) + mmyy.substring(0, 2) else null
+    if (mmyy.length == Card.EXPIRY_LENGTH) mmyy.substring(2) + mmyy.substring(0, 2) else null
+
+internal fun toMmyy(yymm: String): String = yymm.substring(2) + yymm.substring(0, 2)
 
 internal object ExpiryVisualTransformation : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
