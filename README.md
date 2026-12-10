@@ -9,8 +9,10 @@ Sustav se sastoji od Android aplikacije i backend servisa u Go-u.
 ```
 android/                       Android aplikacija (Kotlin)
   app/                         UI sloj
-  core/                        Modeli, data sloj i sučelje za unos kartice
-  card-manual/                 Ručni unos kartice
+  core/                        Data sloj
+  card-input/                  Načini unosa kartice pri naplati
+    api/                       Sučelje koje realizira svaki način unosa
+    manual/                    Ručni unos kartice
 backend/                       Backend (Go)
   services/
     account/                   Account management service
