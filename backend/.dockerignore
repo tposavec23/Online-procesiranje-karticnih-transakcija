@@ -1,0 +1,11 @@
+# Only the Go sources (without tests) and module files go into the build context: no .env, go.work, local
+# binaries or docs.
+# A service that starts reading another file at build time (e.g. with go:embed) must be allowed here.
+*
+!libs/**/*.go
+!libs/**/go.mod
+!libs/**/go.sum
+!services/**/*.go
+!services/**/go.mod
+!services/**/go.sum
+**/*_test.go

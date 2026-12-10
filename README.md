@@ -9,7 +9,8 @@ Sustav se sastoji od Android aplikacije i backend servisa u Go-u.
 ```
 android/                       Android aplikacija (Kotlin)
   app/                         UI sloj
-  core/                        Data sloj
+  core/                        Modeli, data sloj i sučelje za unos kartice
+  card-manual/                 Ručni unos kartice
 backend/                       Backend (Go)
   services/
     account/                   Account management service
@@ -17,8 +18,12 @@ backend/                       Backend (Go)
     transaction/               Transaction management service
     bank-communication/        Bank communication service
     bank-simulator/            Bank simulator service
+  libs/
+    auth/                      Izdavanje i provjera JWT tokena, zajedničko servisima
+    h2h/                       H2H (ISO 8583) poruke za Banku 1
   docker/                      Init skripte baze
-  compose.yaml                 Postgres u Dockeru
+  Dockerfile                   Image za svaki Go servis
+  compose.yaml                 Baza i servisi u Dockeru
   .env.example                 Predložak za backend/.env
 .github/
   workflows/ci.yml             CI za Go servise i Android
@@ -31,7 +36,7 @@ README.md
 | Servis | Zadatak |
 |---|---|
 | account | Korisnički računi, prijava i uloge (trgovac, admin) |
-| catalogue | Artikli: dodavanje i brisanje te dohvat |
+| catalogue | Artikli (dodavanje, brisanje i dohvat) i košarica |
 | transaction | Zaprimanje transakcija, prepoznavanje banke i routanje, spremanje i dohvat transakcija |
 | bank-communication | Komunikacija s bankom: Banka 1 preko ISO8583 socketa, Banka 2 preko HTTP API-ja |
 | bank-simulator | Simulator banke koji odobrava ili odbija transakcije |
