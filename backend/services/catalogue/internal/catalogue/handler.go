@@ -7,11 +7,13 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 const (
-	defaultLimit = 10
-	maxLimit     = 100
+	defaultLimit    = 10
+	maxLimit        = 100
+	maxSearchLength = 100
 )
 
 // Handler translates HTTP requests into service calls.
@@ -45,6 +47,10 @@ func (h *Handler) listArticles(w http.ResponseWriter, r *http.Request) {
 	}
 
 	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	if utf8.RuneCountInString(search) > maxSearchLength {
+		http.Error(w, "search term is too long", http.StatusBadRequest)
+		return
+	}
 
 	articles, err := h.service.fetchAll(r.Context(), search, limit, offset)
 	if err != nil {
