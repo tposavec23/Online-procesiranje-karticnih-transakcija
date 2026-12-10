@@ -9,7 +9,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import hr.foi.air.sevenpay.SevenPayApplication
-import hr.foi.air.sevenpay.core.cardinput.CardInput
+import hr.foi.air.sevenpay.cardinput.CardInput
 import hr.foi.air.sevenpay.core.data.CartRepository
 import hr.foi.air.sevenpay.core.data.TransactionRepository
 import hr.foi.air.sevenpay.core.exception.InvalidChargeException

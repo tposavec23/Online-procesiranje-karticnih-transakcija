@@ -1,4 +1,4 @@
-package hr.foi.air.sevenpay.cardmanual
+package hr.foi.air.sevenpay.cardinput.manual
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.OffsetMapping

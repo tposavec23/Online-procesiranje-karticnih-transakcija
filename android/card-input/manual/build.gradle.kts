@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "hr.foi.air.sevenpay.cardmanual"
+    namespace = "hr.foi.air.sevenpay.cardinput.manual"
     compileSdk {
         version = release(37)
     }
@@ -23,6 +23,7 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":card-input:api"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)

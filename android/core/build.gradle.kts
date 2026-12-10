@@ -3,7 +3,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.compose)
 }
 
 // Addresses of the backend services the app connects to.
@@ -46,14 +45,10 @@ android {
     }
     buildFeatures {
         buildConfig = true
-        compose = true
     }
 }
 
 dependencies {
-    // CardInput has Compose types in its API, so modules that use core get them too.
-    api(platform(libs.androidx.compose.bom))
-    api(libs.androidx.compose.ui)
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
 }
