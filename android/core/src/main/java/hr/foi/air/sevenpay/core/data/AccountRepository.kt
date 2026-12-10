@@ -21,7 +21,13 @@ import hr.foi.air.sevenpay.core.network.UpdateUserRequest
 interface AccountRepository {
     suspend fun login(username: String, password: String): User
     suspend fun getUsers(): List<User>
-    suspend fun createUser(request: CreateUserRequest): User
+    suspend fun createUser(
+        firstName: String,
+        lastName: String,
+        username: String,
+        password: String,
+        role: Role
+    ): User
 
     suspend fun updateRole(id: Int, role: Role): User
 
@@ -55,15 +61,18 @@ class NetworkAccountRepository(
 
     override suspend fun getUsers(): List<User> = api.getUsers()
 
-    override suspend fun createUser(request: CreateUserRequest): User {
+    override suspend fun createUser(
+        firstName: String,
+        lastName: String,
+        username: String,
+        password: String,
+        role: Role
+    ): User {
         try {
-            return api.createUser(request)
+            return api.createUser(CreateUserRequest(firstName, lastName, username, password, role))
         } catch (e: HttpException) {
             if (e.code() == 400 || e.code() == 409) {
-                val body = e.response()?.errorBody()?.string()
-                val apiError = body?.let {
-                    runCatching { Gson().fromJson(it, ApiFieldError::class.java) }.getOrNull()
-                }
+                val apiError = parseFieldError(e)
                 throw CreateUserException(apiError?.field, apiError?.error ?: "unknown")
             }
             throw e
