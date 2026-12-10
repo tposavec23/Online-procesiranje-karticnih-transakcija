@@ -19,7 +19,13 @@ import hr.foi.air.sevenpay.core.network.model.UpdateRoleRequest
 interface AccountRepository {
     suspend fun login(username: String, password: String): User
     suspend fun getUsers(): List<User>
-    suspend fun createUser(request: CreateUserRequest): User
+    suspend fun createUser(
+        firstName: String,
+        lastName: String,
+        username: String,
+        password: String,
+        role: Role
+    ): User
 
     suspend fun updateRole(id: Int, role: Role): User
 }
@@ -42,9 +48,23 @@ class NetworkAccountRepository(
 
     override suspend fun getUsers(): List<User> = api.getUsers()
 
-    override suspend fun createUser(request: CreateUserRequest): User {
+    override suspend fun createUser(
+        firstName: String,
+        lastName: String,
+        username: String,
+        password: String,
+        role: Role
+    ): User {
         try {
-            return api.createUser(request)
+            return api.createUser(
+                CreateUserRequest(
+                    firstName = firstName,
+                    lastName = lastName,
+                    username = username,
+                    password = password,
+                    role = role
+                )
+            )
         } catch (e: HttpException) {
             if (e.code() == 400 || e.code() == 409) {
                 val body = e.response()?.errorBody()?.string()

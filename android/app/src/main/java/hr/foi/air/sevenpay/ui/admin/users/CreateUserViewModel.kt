@@ -10,7 +10,6 @@ import hr.foi.air.sevenpay.SevenPayApplication
 import hr.foi.air.sevenpay.core.data.AccountRepository
 import hr.foi.air.sevenpay.core.exception.CreateUserException
 import hr.foi.air.sevenpay.core.model.Role
-import hr.foi.air.sevenpay.core.network.model.CreateUserRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,13 +47,11 @@ class CreateUserViewModel(
             _state.update { it.copy(isSubmitting = true, fieldErrors = emptyMap(), generalError = null) }
             try {
                 accountRepository.createUser(
-                    CreateUserRequest(
-                        firstName = current.firstName,
-                        lastName = current.lastName,
-                        username = current.username,
-                        password = current.password,
-                        role = current.role
-                    )
+                    firstName = current.firstName,
+                    lastName = current.lastName,
+                    username = current.username,
+                    password = current.password,
+                    role = current.role
                 )
                 _state.update { it.copy(isSubmitting = false, isCreated = true) }
             } catch (e: CancellationException) {
