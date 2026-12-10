@@ -194,7 +194,10 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validation of the fields is added in WBL-139.
+	if verr := req.validate(); verr != nil {
+		writeFieldError(w, http.StatusBadRequest, verr)
+		return
+	}
 
 	user, err := h.users.updateUser(r.Context(), UpdateUserInput{
 		ID:        id,
