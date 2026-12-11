@@ -23,13 +23,12 @@ class LoginViewModel(
     val state: StateFlow<LoginUiState> = _state.asStateFlow()
 
     init {
-        accountRepository.onSessionExpired = {
-            _state.update { LoginUiState(errorMessage = LoginErrorMessages.SESSION_EXPIRED) }
+        // Listens for session expiry for as long as this ViewModel lives.
+        viewModelScope.launch {
+            accountRepository.sessionExpired.collect {
+                _state.update { LoginUiState(errorMessage = LoginErrorMessages.SESSION_EXPIRED) }
+            }
         }
-    }
-
-    override fun onCleared() {
-        accountRepository.onSessionExpired = null
     }
 
     fun onUsernameChange(value: String) {

@@ -17,6 +17,7 @@ import hr.foi.air.sevenpay.core.exception.UpdateUserException
 import hr.foi.air.sevenpay.core.exception.UserNotFoundException
 import hr.foi.air.sevenpay.core.network.model.UpdateRoleRequest
 import hr.foi.air.sevenpay.core.network.model.UpdateUserRequest
+import kotlinx.coroutines.flow.Flow
 
 interface AccountRepository {
     suspend fun login(username: String, password: String): User
@@ -40,7 +41,7 @@ interface AccountRepository {
     ): User
 
     fun logout()
-    var onSessionExpired: (() -> Unit)?
+    val sessionExpired: Flow<Unit>
 }
 
 class NetworkAccountRepository(
@@ -138,9 +139,5 @@ class NetworkAccountRepository(
         sessionManager.clear()
     }
 
-    override var onSessionExpired: (() -> Unit)?
-        get() = sessionManager.onSessionExpired
-        set(value) {
-            sessionManager.onSessionExpired = value
-        }
+    override val sessionExpired: Flow<Unit> = sessionManager.sessionExpired
 }
