@@ -16,7 +16,7 @@ import hr.foi.air.sevenpay.core.exception.RoleChangeForbiddenException
 import hr.foi.air.sevenpay.core.exception.UpdateUserException
 import hr.foi.air.sevenpay.core.exception.UserNotFoundException
 import hr.foi.air.sevenpay.core.network.model.UpdateRoleRequest
-import hr.foi.air.sevenpay.core.network.UpdateUserRequest
+import hr.foi.air.sevenpay.core.network.model.UpdateUserRequest
 
 interface AccountRepository {
     suspend fun login(username: String, password: String): User
@@ -108,7 +108,15 @@ class NetworkAccountRepository(
         newPassword: String?
     ): User {
         try {
-            return api.updateUser(id, UpdateUserRequest(firstName, lastName, username, newPassword))
+            return api.updateUser(
+                id,
+                UpdateUserRequest(
+                    firstName = firstName,
+                    lastName = lastName,
+                    username = username,
+                    password = newPassword
+                )
+            )
         } catch (e: HttpException) {
             when (e.code()) {
                 400, 409 -> {

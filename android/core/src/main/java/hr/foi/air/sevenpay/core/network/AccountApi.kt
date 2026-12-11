@@ -4,6 +4,7 @@ import hr.foi.air.sevenpay.core.network.model.CreateUserRequest
 import hr.foi.air.sevenpay.core.network.model.LoginRequest
 import hr.foi.air.sevenpay.core.network.model.LoginResponse
 import hr.foi.air.sevenpay.core.network.model.UpdateRoleRequest
+import hr.foi.air.sevenpay.core.network.model.UpdateUserRequest
 import retrofit2.http.GET
 
 import retrofit2.http.Body

@@ -1,4 +1,4 @@
-package hr.foi.air.sevenpay.core.network
+package hr.foi.air.sevenpay.core.network.model
 
 data class UpdateUserRequest(
     val firstName: String,
