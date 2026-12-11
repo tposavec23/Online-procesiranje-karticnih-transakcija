@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import hr.foi.air.sevenpay.cardinput.ui.CardForm
 import hr.foi.air.sevenpay.core.model.Card
+import kotlinx.coroutines.CancellationException
 
 // Width to height of a payment card, so the camera view has the shape of the card it looks for.
 private const val CARD_ASPECT_RATIO = 1.586f
@@ -104,9 +105,16 @@ private fun Scanning(onCardFound: (Card) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scanner = remember { CardScanner() }
+    var isUnavailable by remember { mutableStateOf(false) }
 
     LaunchedEffect(lifecycleOwner) {
-        onCardFound(scanner.scan(context, lifecycleOwner))
+        try {
+            onCardFound(scanner.scan(context, lifecycleOwner))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            isUnavailable = true
+        }
     }
 
     Column(modifier = modifier) {
@@ -128,7 +136,11 @@ private fun Scanning(onCardFound: (Card) -> Unit, modifier: Modifier) {
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "Usmjeri kameru na stranu kartice s brojem.",
+            if (isUnavailable) {
+                "Kamera nije dostupna. Unesi karticu ručno."
+            } else {
+                "Usmjeri kameru na stranu kartice s brojem."
+            },
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.align(Alignment.CenterHorizontally)
