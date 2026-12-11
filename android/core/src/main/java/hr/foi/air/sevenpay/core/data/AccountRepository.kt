@@ -6,20 +6,26 @@ import hr.foi.air.sevenpay.core.exception.InvalidCredentialsException
 import hr.foi.air.sevenpay.core.model.Role
 import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.core.network.AccountApi
-import hr.foi.air.sevenpay.core.network.ApiFieldError
-import hr.foi.air.sevenpay.core.network.CreateUserRequest
-import hr.foi.air.sevenpay.core.network.LoginRequest
 import hr.foi.air.sevenpay.core.network.SessionManager
+import hr.foi.air.sevenpay.core.network.model.ApiFieldError
+import hr.foi.air.sevenpay.core.network.model.CreateUserRequest
+import hr.foi.air.sevenpay.core.network.model.LoginRequest
 import retrofit2.HttpException
 import hr.foi.air.sevenpay.core.exception.OwnRoleChangeException
 import hr.foi.air.sevenpay.core.exception.RoleChangeForbiddenException
 import hr.foi.air.sevenpay.core.exception.UserNotFoundException
-import hr.foi.air.sevenpay.core.network.UpdateRoleRequest
+import hr.foi.air.sevenpay.core.network.model.UpdateRoleRequest
 
 interface AccountRepository {
     suspend fun login(username: String, password: String): User
     suspend fun getUsers(): List<User>
-    suspend fun createUser(request: CreateUserRequest): User
+    suspend fun createUser(
+        firstName: String,
+        lastName: String,
+        username: String,
+        password: String,
+        role: Role
+    ): User
 
     suspend fun updateRole(id: Int, role: Role): User
 }
@@ -42,9 +48,23 @@ class NetworkAccountRepository(
 
     override suspend fun getUsers(): List<User> = api.getUsers()
 
-    override suspend fun createUser(request: CreateUserRequest): User {
+    override suspend fun createUser(
+        firstName: String,
+        lastName: String,
+        username: String,
+        password: String,
+        role: Role
+    ): User {
         try {
-            return api.createUser(request)
+            return api.createUser(
+                CreateUserRequest(
+                    firstName = firstName,
+                    lastName = lastName,
+                    username = username,
+                    password = password,
+                    role = role
+                )
+            )
         } catch (e: HttpException) {
             if (e.code() == 400 || e.code() == 409) {
                 val body = e.response()?.errorBody()?.string()
