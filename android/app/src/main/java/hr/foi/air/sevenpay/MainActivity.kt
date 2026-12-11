@@ -204,7 +204,11 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             },
                             onAddToCart = { article ->
                                 addToCart(article, 1)
-                            }
+                            },
+                            initialQuery = catalogueViewModel.currentQuery,
+                            onQueryChange = catalogueViewModel::onQueryChange,
+                            onClearQuery = catalogueViewModel::clearQuery
+
                         )
                     }
                 }
