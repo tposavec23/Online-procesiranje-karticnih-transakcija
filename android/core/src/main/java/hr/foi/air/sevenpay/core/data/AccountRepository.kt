@@ -6,16 +6,16 @@ import hr.foi.air.sevenpay.core.exception.InvalidCredentialsException
 import hr.foi.air.sevenpay.core.model.Role
 import hr.foi.air.sevenpay.core.model.User
 import hr.foi.air.sevenpay.core.network.AccountApi
-import hr.foi.air.sevenpay.core.network.ApiFieldError
-import hr.foi.air.sevenpay.core.network.CreateUserRequest
-import hr.foi.air.sevenpay.core.network.LoginRequest
 import hr.foi.air.sevenpay.core.network.SessionManager
+import hr.foi.air.sevenpay.core.network.model.ApiFieldError
+import hr.foi.air.sevenpay.core.network.model.CreateUserRequest
+import hr.foi.air.sevenpay.core.network.model.LoginRequest
 import retrofit2.HttpException
 import hr.foi.air.sevenpay.core.exception.OwnRoleChangeException
 import hr.foi.air.sevenpay.core.exception.RoleChangeForbiddenException
 import hr.foi.air.sevenpay.core.exception.UpdateUserException
 import hr.foi.air.sevenpay.core.exception.UserNotFoundException
-import hr.foi.air.sevenpay.core.network.UpdateRoleRequest
+import hr.foi.air.sevenpay.core.network.model.UpdateRoleRequest
 import hr.foi.air.sevenpay.core.network.UpdateUserRequest
 
 interface AccountRepository {
@@ -69,7 +69,15 @@ class NetworkAccountRepository(
         role: Role
     ): User {
         try {
-            return api.createUser(CreateUserRequest(firstName, lastName, username, password, role))
+            return api.createUser(
+                CreateUserRequest(
+                    firstName = firstName,
+                    lastName = lastName,
+                    username = username,
+                    password = password,
+                    role = role
+                )
+            )
         } catch (e: HttpException) {
             if (e.code() == 400 || e.code() == 409) {
                 val apiError = parseFieldError(e)

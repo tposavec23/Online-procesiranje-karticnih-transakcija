@@ -4,9 +4,9 @@ import hr.foi.air.sevenpay.core.exception.InvalidChargeException
 import hr.foi.air.sevenpay.core.model.Card
 import hr.foi.air.sevenpay.core.model.CartItem
 import hr.foi.air.sevenpay.core.model.Transaction
-import hr.foi.air.sevenpay.core.network.ChargeItem
-import hr.foi.air.sevenpay.core.network.ChargeRequest
 import hr.foi.air.sevenpay.core.network.TransactionApi
+import hr.foi.air.sevenpay.core.network.model.ChargeItem
+import hr.foi.air.sevenpay.core.network.model.ChargeRequest
 import retrofit2.HttpException
 
 interface TransactionRepository {
