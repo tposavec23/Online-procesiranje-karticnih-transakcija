@@ -176,9 +176,6 @@ func (h *Handler) updateRole(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, user)
-
-	// Saving the changes is added in WBL-143.
-	writeError(w, http.StatusNotImplemented, "not implemented")
 }
 
 func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
