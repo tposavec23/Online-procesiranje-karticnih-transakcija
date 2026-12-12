@@ -22,7 +22,7 @@ class AppContainer {
     val catalogueRepository: CatalogueRepository by lazy { NetworkCatalogueRepository(apiClient.catalogueApi) }
     val transactionRepository: TransactionRepository by lazy { NetworkTransactionRepository(apiClient.transactionApi) }
 
-    // Found through META-INF/services of each module in card-input, sorted so the buttons keep their order.
+    // Found through META-INF/services of each way of entering a card, sorted so the buttons keep their order.
     val cardInputs: List<CardInput> by lazy {
         ServiceLoader.load(CardInput::class.java, CardInput::class.java.classLoader).sortedBy { it.name }
     }

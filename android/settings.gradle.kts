@@ -26,4 +26,6 @@ rootProject.name = "SevenPay"
 include(":app")
 include(":core")
 include(":card-input:api")
+include(":card-input:ui")
 include(":card-input:manual")
+include(":card-input:camera")
