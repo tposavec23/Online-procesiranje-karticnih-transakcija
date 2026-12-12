@@ -11,5 +11,9 @@ sealed interface CatalogueUiState {
         val loadMoreFailed: Boolean = false
     ) : CatalogueUiState
     data object Empty : CatalogueUiState
+
+    // The search found nothing. query is the term that was searched.
+    data class NoResults(val query: String) : CatalogueUiState
+
     data class Error(val message: String) : CatalogueUiState
 }
