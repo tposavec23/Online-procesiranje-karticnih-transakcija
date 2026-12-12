@@ -1,9 +1,9 @@
 package hr.foi.air.sevenpay.ui.admin.users
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,8 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBackIosNew
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,9 +45,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.text.style.TextAlign
 import hr.foi.air.sevenpay.ui.theme.DeactivatedRed
 
+
 @Composable
 fun EditUserScreen(
     state: EditUserUiState,
+    onFirstNameChange: (String) -> Unit,
+    onLastNameChange: (String) -> Unit,
+    onUsernameChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
     onRoleChange: (Role) -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit,
@@ -87,7 +90,48 @@ fun EditUserScreen(
             }
             Spacer(Modifier.height(20.dp))
 
-            UserInfoCard(user)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FormField(
+                    label = "Ime",
+                    value = state.firstName,
+                    onValueChange = onFirstNameChange,
+                    enabled = !state.isSaving,
+                    errorMessage = state.fieldErrors["firstName"],
+                    modifier = Modifier.weight(1f)
+                )
+                FormField(
+                    label = "Prezime",
+                    value = state.lastName,
+                    onValueChange = onLastNameChange,
+                    enabled = !state.isSaving,
+                    errorMessage = state.fieldErrors["lastName"],
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            FormField(
+                label = "Korisničko ime",
+                value = state.username,
+                onValueChange = onUsernameChange,
+                enabled = !state.isSaving,
+                errorMessage = state.fieldErrors["username"]
+            )
+            Spacer(Modifier.height(16.dp))
+            FormField(
+                label = "Nova lozinka",
+                value = state.newPassword,
+                onValueChange = onPasswordChange,
+                enabled = !state.isSaving,
+                errorMessage = state.fieldErrors["password"],
+                isPassword = true
+            )
+            if (state.fieldErrors["password"] == null) {
+                Text(
+                    text = "Ostavite prazno ako se lozinka ne mijenja.",
+                    fontSize = 12.sp,
+                    color = SecondaryText
+                )
+            }
             Spacer(Modifier.height(16.dp))
 
             Text("Uloga", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PrimaryText)
@@ -161,30 +205,6 @@ fun EditUserScreen(
     }
 }
 
-@Composable
-private fun UserInfoCard(user: User) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Border)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            InfoRow(label = "Ime i prezime", value = "${user.firstName} ${user.lastName}")
-            Spacer(Modifier.height(12.dp))
-            InfoRow(label = "Korisničko ime", value = user.username)
-        }
-    }
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) {
-    Column {
-        Text(label, fontSize = 13.sp, color = SecondaryText)
-        Spacer(Modifier.height(2.dp))
-        Text(value, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = PrimaryText)
-    }
-}
 
 @Preview(showBackground = true, backgroundColor = 0xFFFFF8F2, heightDp = 800)
 @Composable
@@ -193,7 +213,17 @@ private fun EditUserScreenPreview() {
     SevenPayTheme {
         EditUserScreen(
             isOwnAccount = false,
-            state = EditUserUiState(user = user, selectedRole = Role.ADMIN),
+            state = EditUserUiState(
+                user = user,
+                firstName = user.firstName,
+                lastName = user.lastName,
+                username = user.username,
+                selectedRole = Role.ADMIN
+            ),
+            onFirstNameChange = {},
+            onLastNameChange = {},
+            onUsernameChange = {},
+            onPasswordChange = {},
             onRoleChange = {},
             onSave = {},
             onBack = {}

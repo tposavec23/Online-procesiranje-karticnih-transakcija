@@ -38,8 +38,10 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":card-input:api"))
     // Ways of entering a card are found at runtime (ServiceLoader), so the app code does not know these modules.
-    runtimeOnly(project(":card-manual"))
+    runtimeOnly(project(":card-input:manual"))
+    runtimeOnly(project(":card-input:camera"))
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

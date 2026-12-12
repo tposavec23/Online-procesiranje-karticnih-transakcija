@@ -1,6 +1,6 @@
 package hr.foi.air.sevenpay
 
-import hr.foi.air.sevenpay.core.cardinput.CardInput
+import hr.foi.air.sevenpay.cardinput.CardInput
 import hr.foi.air.sevenpay.core.data.AccountRepository
 import hr.foi.air.sevenpay.core.data.CartRepository
 import hr.foi.air.sevenpay.core.data.CatalogueRepository
@@ -14,7 +14,7 @@ import hr.foi.air.sevenpay.core.network.ApiClient
 import java.util.ServiceLoader
 
 class AppContainer {
-    val sessionManager = SessionManager()
+    private val sessionManager = SessionManager()
     private val apiClient = ApiClient(sessionManager)
 
     val accountRepository: AccountRepository by lazy { NetworkAccountRepository(apiClient.accountApi, sessionManager) }
@@ -22,7 +22,7 @@ class AppContainer {
     val catalogueRepository: CatalogueRepository by lazy { NetworkCatalogueRepository(apiClient.catalogueApi) }
     val transactionRepository: TransactionRepository by lazy { NetworkTransactionRepository(apiClient.transactionApi) }
 
-    // Found through META-INF/services of each card-* module, sorted so the buttons keep their order.
+    // Found through META-INF/services of each way of entering a card, sorted so the buttons keep their order.
     val cardInputs: List<CardInput> by lazy {
         ServiceLoader.load(CardInput::class.java, CardInput::class.java.classLoader).sortedBy { it.name }
     }

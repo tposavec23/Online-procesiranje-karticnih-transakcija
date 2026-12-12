@@ -1,8 +1,0 @@
-package hr.foi.air.sevenpay.core.network
-
-import hr.foi.air.sevenpay.core.model.StockShortage
-
-data class ConfirmErrorResponse(
-    val error: String?,
-    val items: List<StockShortage>?
-)

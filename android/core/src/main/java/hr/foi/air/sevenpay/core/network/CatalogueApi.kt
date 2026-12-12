@@ -9,7 +9,8 @@ interface CatalogueApi {
     @GET("api/articles")
     suspend fun getArticles(
         @Query("limit") limit: Int,
-        @Query("offset") offset: Int
+        @Query("offset") offset: Int,
+        @Query("q") search: String?
     ): List<Article>
 
     @GET("api/articles/{id}")

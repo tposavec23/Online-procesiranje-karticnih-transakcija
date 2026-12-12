@@ -1,5 +1,6 @@
 package hr.foi.air.sevenpay.ui.catalogue.list
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,27 +11,51 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hr.foi.air.sevenpay.core.model.Article
 import hr.foi.air.sevenpay.ui.catalogue.sampleArticles
+import hr.foi.air.sevenpay.ui.theme.Border
 import hr.foi.air.sevenpay.ui.theme.CreamBackground
+import hr.foi.air.sevenpay.ui.theme.LightRose
 import hr.foi.air.sevenpay.ui.theme.Raspberry
-import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
 import hr.foi.air.sevenpay.ui.theme.SecondaryText
+import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
+
+// The server refuses search terms longer than 100 characters.
+private const val MAX_QUERY_LENGTH = 100
 
 @Composable
 fun CatalogueScreen(
@@ -39,8 +64,20 @@ fun CatalogueScreen(
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
-    onAddToCart : (Article) -> Unit = {}
+    onAddToCart: (Article) -> Unit = {},
+    initialQuery: String = "",
+    onQueryChange: (String) -> Unit = {},
+    onClearQuery: () -> Unit = {}
 ) {
+    // The text is kept here so typing stays smooth. The view model only gets the search term.
+    var queryText by rememberSaveable { mutableStateOf(initialQuery) }
+    val focusManager = LocalFocusManager.current
+
+    val clearQuery = {
+        queryText = ""
+        onClearQuery()
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -50,6 +87,18 @@ fun CatalogueScreen(
         Spacer(Modifier.height(16.dp))
         Text("Artikli", fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
+
+        SearchField(
+            text = queryText,
+            onTextChange = { value ->
+                val limited = value.take(MAX_QUERY_LENGTH)
+                queryText = limited
+                onQueryChange(limited)
+            },
+            onClear = clearQuery
+        )
+
+        Spacer(Modifier.height(12.dp))
 
         when (state) {
             CatalogueUiState.Loading -> CenteredContent {
@@ -63,6 +112,11 @@ fun CatalogueScreen(
                     textAlign = TextAlign.Center
                 )
             }
+
+            is CatalogueUiState.NoResults -> NoResultsContent(
+                query = state.query,
+                onClear = clearQuery
+            )
 
             is CatalogueUiState.Error -> CenteredContent {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -95,8 +149,11 @@ fun CatalogueScreen(
                     items(state.articles, key = { it.id }) { article ->
                         ArticleCard(
                             article = article,
-                            onClick = { onArticleClick(article) },
-                            onAddToCart = {onAddToCart(article)}
+                            onClick = {
+                                focusManager.clearFocus()
+                                onArticleClick(article)
+                            },
+                            onAddToCart = { onAddToCart(article) }
                         )
                     }
                     if (state.hasMore) {
@@ -109,6 +166,85 @@ fun CatalogueScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchField(
+    text: String,
+    onTextChange: (String) -> Unit,
+    onClear: () -> Unit
+) {
+    val focusManager = LocalFocusManager.current
+
+    OutlinedTextField(
+        value = text,
+        onValueChange = onTextChange,
+        modifier = Modifier.fillMaxWidth(),
+        placeholder = { Text("Pretraži po nazivu ili šifri", color = SecondaryText) },
+        leadingIcon = {
+            Icon(Icons.Outlined.Search, contentDescription = null, tint = SecondaryText)
+        },
+        trailingIcon = {
+            if (text.isNotEmpty()) {
+                IconButton(onClick = onClear) {
+                    Icon(Icons.Filled.Close, contentDescription = "Obriši pretragu")
+                }
+            }
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        // The search runs while typing, so the keyboard action only closes the keyboard.
+        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+        shape = RoundedCornerShape(14.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color.White,
+            focusedBorderColor = Raspberry,
+            unfocusedBorderColor = Border
+        )
+    )
+}
+
+@Composable
+private fun NoResultsContent(
+    query: String,
+    onClear: () -> Unit
+) {
+    CenteredContent {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .background(LightRose, RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = null,
+                    tint = Raspberry
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("Nema rezultata", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Nijedan artikl ne odgovara upitu „$query”. Provjeri naziv ili šifru.",
+                fontSize = 14.sp,
+                color = SecondaryText,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(20.dp))
+            OutlinedButton(
+                onClick = onClear,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Raspberry),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Raspberry)
+            ) {
+                Text("Očisti pretragu", fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -160,6 +296,34 @@ private fun CenteredContent(content: @Composable () -> Unit) {
 private fun CatalogueScreenPreview() {
     SevenPayTheme {
         CatalogueScreen(CatalogueUiState.Success(sampleArticles, hasMore = true), {}, {}, {})
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CatalogueScreenSearchPreview() {
+    SevenPayTheme {
+        CatalogueScreen(
+            state = CatalogueUiState.Success(sampleArticles.take(1)),
+            onArticleClick = {},
+            onRetry = {},
+            onLoadMore = {},
+            initialQuery = "torta"
+        )
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CatalogueScreenNoResultsPreview() {
+    SevenPayTheme {
+        CatalogueScreen(
+            state = CatalogueUiState.NoResults("Spajalica"),
+            onArticleClick = {},
+            onRetry = {},
+            onLoadMore = {},
+            initialQuery = "Spajalica"
+        )
     }
 }
 

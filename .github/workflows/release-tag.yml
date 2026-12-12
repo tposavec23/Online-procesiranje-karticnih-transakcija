@@ -1,0 +1,59 @@
+name: Release tag
+
+# After CI passes on main, tags the merge commit with the version from the title of its pull request:
+# "Završen Sprint 3: verzija v0.3.0" -> annotated tag v0.3.0 with the message "Sprint 3".
+# "Sprint 3 za pregled: verzija v0.3.0-rc.1" -> v0.3.0-rc.1 "Sprint 3 za pregled", a hand-in before the sprint ends.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  tag:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Tag the merge commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          title=$(gh api "repos/$REPO/commits/$SHA/pulls" \
+            --jq '[.[] | select(.base.ref == "main" and .merge_commit_sha == env.SHA)][0].title // ""')
+          final='^Završen Sprint ([0-9]+): verzija (v[0-9]+\.[0-9]+\.[0-9]+)$'
+          review='^Sprint ([0-9]+) za pregled: verzija (v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+)$'
+          if [[ $title =~ $final ]]; then
+            message="Sprint ${BASH_REMATCH[1]}"
+          elif [[ $title =~ $review ]]; then
+            message="Sprint ${BASH_REMATCH[1]} za pregled"
+          else
+            echo "::error::The pull request into main must be titled 'Završen Sprint N: verzija vX.Y.Z' or 'Sprint N za pregled: verzija vX.Y.Z-rc.N', got '$title'"
+            exit 1
+          fi
+          version=${BASH_REMATCH[2]}
+
+          # A re-run of CI on main runs this again: the same tag on the same commit is fine.
+          if tagged=$(gh api "repos/$REPO/commits/refs/tags/$version" --jq .sha 2>/dev/null); then
+            if [[ $tagged == "$SHA" ]]; then
+              echo "$version already tags $SHA"
+              exit 0
+            fi
+            echo "::error::Tag $version already exists on commit $tagged"
+            exit 1
+          fi
+
+          tag=$(gh api "repos/$REPO/git/tags" \
+            -f tag="$version" -f message="$message" -f object="$SHA" -f type=commit \
+            -f 'tagger[name]=github-actions[bot]' \
+            -f 'tagger[email]=41898282+github-actions[bot]@users.noreply.github.com' \
+            --jq .sha)
+          gh api "repos/$REPO/git/refs" -f ref="refs/tags/$version" -f sha="$tag" > /dev/null
+          echo "Tagged $SHA as $version ($message)" >> "$GITHUB_STEP_SUMMARY"

@@ -9,6 +9,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import hr.foi.air.sevenpay.SevenPayApplication
 import hr.foi.air.sevenpay.core.data.CatalogueRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,27 +23,68 @@ class CatalogueViewModel(
     private val _state = MutableStateFlow<CatalogueUiState>(CatalogueUiState.Loading)
     val state: StateFlow<CatalogueUiState> = _state.asStateFlow()
 
+    // The latest term the user asked for, and the term the shown results belong to.
+    private var searchTerm = ""
+    private var loadedTerm = ""
+
+    private var loadJob: Job? = null
+    private var loadMoreJob: Job? = null
+
+    // The screen reads this once to fill the search field when it is shown again.
+    val currentQuery: String get() = searchTerm
+
     init {
         loadArticles()
     }
 
     fun loadArticles() {
-        viewModelScope.launch {
-            _state.value = CatalogueUiState.Loading
-            _state.value = try {
-                val articles = catalogueRepository.getArticles(PAGE_SIZE, 0)
-                if (articles.isEmpty()) {
-                    CatalogueUiState.Empty
-                } else {
-                    CatalogueUiState.Success(
-                        articles = articles,
-                        hasMore = articles.size == PAGE_SIZE
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+        startLoad(delayMillis = 0)
+    }
+
+    fun onQueryChange(value: String) {
+        val term = value.trim()
+        if (term == searchTerm) return
+
+        searchTerm = term
+        // Wait a moment after the last character, so a request is not sent for every key press.
+        startLoad(delayMillis = SEARCH_DEBOUNCE_MS)
+    }
+
+    fun clearQuery() {
+        searchTerm = ""
+        startLoad(delayMillis = 0)
+    }
+
+    private fun startLoad(delayMillis: Long) {
+        // A newer search makes the older request (and any "load more") obsolete.
+        loadJob?.cancel()
+        loadMoreJob?.cancel()
+        loadJob = viewModelScope.launch {
+            if (delayMillis > 0) delay(delayMillis)
+            fetchFirstPage(searchTerm)
+        }
+    }
+
+    private suspend fun fetchFirstPage(term: String) {
+        _state.value = CatalogueUiState.Loading
+        _state.value = try {
+            val articles = catalogueRepository.getArticles(PAGE_SIZE, 0, term)
+            loadedTerm = term
+            when {
+                articles.isNotEmpty() -> CatalogueUiState.Success(
+                    articles = articles,
+                    hasMore = articles.size == PAGE_SIZE
+                )
+                term.isEmpty() -> CatalogueUiState.Empty
+                else -> CatalogueUiState.NoResults(term)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (term.isEmpty()) {
                 CatalogueUiState.Error("Dohvat artikala nije uspio. Provjerite vezu i pokušajte ponovno.")
+            } else {
+                CatalogueUiState.Error("Pretraživanje nije uspjelo. Provjerite vezu i pokušajte ponovno.")
             }
         }
     }
@@ -50,11 +93,12 @@ class CatalogueViewModel(
         val current = _state.value as? CatalogueUiState.Success ?: return
         if (!current.hasMore || current.isLoadingMore) return
 
+        val term = loadedTerm
         _state.value = current.copy(isLoadingMore = true, loadMoreFailed = false)
 
-        viewModelScope.launch {
+        loadMoreJob = viewModelScope.launch {
             try {
-                val next = catalogueRepository.getArticles(PAGE_SIZE, current.articles.size)
+                val next = catalogueRepository.getArticles(PAGE_SIZE, current.articles.size, term)
                 _state.value = CatalogueUiState.Success(
                     articles = current.articles + next,
                     hasMore = next.size == PAGE_SIZE
@@ -69,6 +113,7 @@ class CatalogueViewModel(
 
     companion object {
         private const val PAGE_SIZE = 10
+        private const val SEARCH_DEBOUNCE_MS = 300L
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

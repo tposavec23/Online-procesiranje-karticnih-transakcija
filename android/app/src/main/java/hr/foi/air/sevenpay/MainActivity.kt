@@ -204,7 +204,11 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             },
                             onAddToCart = { article ->
                                 addToCart(article, 1)
-                            }
+                            },
+                            initialQuery = catalogueViewModel.currentQuery,
+                            onQueryChange = catalogueViewModel::onQueryChange,
+                            onClearQuery = catalogueViewModel::clearQuery
+
                         )
                     }
                 }
@@ -345,7 +349,7 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
 
                                 scope.launch {
                                     snackbarHostState.showSnackbar(
-                                        "Uloga je uspješno promijenjena."
+                                        "Promjene su spremljene."
                                     )
                                 }
                             }
@@ -354,6 +358,10 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                         EditUserScreen(
                             state = editState,
                             isOwnAccount = editState.user?.id == user.id,
+                            onFirstNameChange = editUserViewModel::onFirstNameChange,
+                            onLastNameChange = editUserViewModel::onLastNameChange,
+                            onUsernameChange = editUserViewModel::onUsernameChange,
+                            onPasswordChange = editUserViewModel::onPasswordChange,
                             onRoleChange = editUserViewModel::onRoleChange,
                             onSave = editUserViewModel::save,
                             onBack = {

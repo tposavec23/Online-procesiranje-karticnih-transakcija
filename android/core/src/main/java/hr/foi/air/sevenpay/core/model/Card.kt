@@ -1,7 +1,6 @@
 package hr.foi.air.sevenpay.core.model
 
 private const val MIN_NUMBER_LENGTH = 13
-private const val EXPIRY_LENGTH = 4
 
 class Card private constructor(
     val number: String,
@@ -11,6 +10,7 @@ class Card private constructor(
 
     companion object {
         const val MAX_NUMBER_LENGTH = 19
+        const val EXPIRY_LENGTH = 4
 
         fun createOrNull(number: String, expiry: String): Card? =
             if (isValidNumber(number) && isValidExpiry(expiry)) Card(number, expiry) else null
