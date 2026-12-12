@@ -13,8 +13,11 @@ import hr.foi.air.sevenpay.core.network.model.LoginRequest
 import retrofit2.HttpException
 import hr.foi.air.sevenpay.core.exception.OwnRoleChangeException
 import hr.foi.air.sevenpay.core.exception.RoleChangeForbiddenException
+import hr.foi.air.sevenpay.core.exception.UpdateUserException
 import hr.foi.air.sevenpay.core.exception.UserNotFoundException
 import hr.foi.air.sevenpay.core.network.model.UpdateRoleRequest
+import hr.foi.air.sevenpay.core.network.model.UpdateUserRequest
+import kotlinx.coroutines.flow.Flow
 
 interface AccountRepository {
     suspend fun login(username: String, password: String): User
@@ -28,6 +31,17 @@ interface AccountRepository {
     ): User
 
     suspend fun updateRole(id: Int, role: Role): User
+
+    suspend fun updateUser(
+        id: Int,
+        firstName: String,
+        lastName: String,
+        username: String,
+        newPassword: String?
+    ): User
+
+    fun logout()
+    val sessionExpired: Flow<Unit>
 }
 
 class NetworkAccountRepository(
@@ -67,10 +81,7 @@ class NetworkAccountRepository(
             )
         } catch (e: HttpException) {
             if (e.code() == 400 || e.code() == 409) {
-                val body = e.response()?.errorBody()?.string()
-                val apiError = body?.let {
-                    runCatching { Gson().fromJson(it, ApiFieldError::class.java) }.getOrNull()
-                }
+                val apiError = parseFieldError(e)
                 throw CreateUserException(apiError?.field, apiError?.error ?: "unknown")
             }
             throw e
@@ -89,4 +100,44 @@ class NetworkAccountRepository(
             throw e
         }
     }
+
+    override suspend fun updateUser(
+        id: Int,
+        firstName: String,
+        lastName: String,
+        username: String,
+        newPassword: String?
+    ): User {
+        try {
+            return api.updateUser(
+                id,
+                UpdateUserRequest(
+                    firstName = firstName,
+                    lastName = lastName,
+                    username = username,
+                    password = newPassword
+                )
+            )
+        } catch (e: HttpException) {
+            when (e.code()) {
+                400, 409 -> {
+                    val apiError = parseFieldError(e)
+                    throw UpdateUserException(apiError?.field, apiError?.error ?: "unknown")
+                }
+                404 -> throw UserNotFoundException()
+            }
+            throw e
+        }
+    }
+
+    private fun parseFieldError(e: HttpException): ApiFieldError? {
+        val body = e.response()?.errorBody()?.string() ?: return null
+        return runCatching { Gson().fromJson(body, ApiFieldError::class.java) }.getOrNull()
+    }
+
+    override fun logout() {
+        sessionManager.clear()
+    }
+
+    override val sessionExpired: Flow<Unit> = sessionManager.sessionExpired
 }

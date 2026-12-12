@@ -349,7 +349,7 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
 
                                 scope.launch {
                                     snackbarHostState.showSnackbar(
-                                        "Uloga je uspješno promijenjena."
+                                        "Promjene su spremljene."
                                     )
                                 }
                             }
@@ -358,6 +358,10 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                         EditUserScreen(
                             state = editState,
                             isOwnAccount = editState.user?.id == user.id,
+                            onFirstNameChange = editUserViewModel::onFirstNameChange,
+                            onLastNameChange = editUserViewModel::onLastNameChange,
+                            onUsernameChange = editUserViewModel::onUsernameChange,
+                            onPasswordChange = editUserViewModel::onPasswordChange,
                             onRoleChange = editUserViewModel::onRoleChange,
                             onSave = editUserViewModel::save,
                             onBack = {
