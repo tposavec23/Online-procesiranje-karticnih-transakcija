@@ -17,6 +17,12 @@ type CategoryService struct {
 	repo *CategoryRepository
 }
 
+// fieldError describes an invalid field. It is sent to the app as {"field": ..., "error": ...}.
+type fieldError struct {
+	Field string `json:"field"`
+	Code  string `json:"error"`
+}
+
 func NewCategoryService(repo *CategoryRepository) *CategoryService {
 	return &CategoryService{repo: repo}
 }
@@ -38,6 +44,11 @@ func (s *CategoryService) fetchByID(ctx context.Context, id int) (Category, erro
 }
 
 func (s *CategoryService) create(ctx context.Context, name, description string) (Category, error) {
+	name, description, verr := validateCategory(name, description)
+	if verr != nil {
+		return Category{}, verr
+	}
+
 	category, err := s.repo.create(ctx, name, description)
 	if err != nil {
 		return Category{}, fmt.Errorf("add category: %w", err)
@@ -46,6 +57,12 @@ func (s *CategoryService) create(ctx context.Context, name, description string) 
 }
 
 func (s *CategoryService) update(ctx context.Context, id int, name, description string) (Category, error) {
+
+	name, description, verr := validateCategory(name, description)
+	if verr != nil {
+		return Category{}, verr
+	}
+
 	category, err := s.repo.update(ctx, id, name, description)
 	if err != nil {
 		return Category{}, fmt.Errorf("change category: %w", err)
@@ -58,12 +75,6 @@ func (s *CategoryService) remove(ctx context.Context, id int) error {
 		return fmt.Errorf("delete category: %w", err)
 	}
 	return nil
-}
-
-// fieldError describes an invalid field. It is sent to the app as {"field": ..., "error": ...}.
-type fieldError struct {
-	Field string `json:"field"`
-	Code  string `json:"error"`
 }
 
 func (e *fieldError) Error() string {
