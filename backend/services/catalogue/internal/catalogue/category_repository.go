@@ -6,10 +6,25 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var errCategoryNotFound = errors.New("category not found")
+var errCategoryNameTaken = errors.New("category name is taken")
+
+const (
+	pgUniqueViolation     = "23505"
+	pgForeignKeyViolation = "23503"
+)
+
+func pgErrorCode(err error) string {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return pgErr.Code
+	}
+	return ""
+}
 
 const categoryQuery = `
 	SELECT category_id, name, COALESCE(description, '')
@@ -69,6 +84,10 @@ func (r *CategoryRepository) create(ctx context.Context, name, description strin
 		INSERT INTO catalogue.category (name, description)
 		VALUES ($1, NULLIF($2::text, ''))
 		RETURNING category_id, name, COALESCE(description, '')`, name, description))
+
+	if pgErrorCode(err) == pgUniqueViolation {
+		return Category{}, errCategoryNameTaken
+	}
 	if err != nil {
 		return Category{}, fmt.Errorf("insert category: %w", err)
 	}
@@ -81,8 +100,12 @@ func (r *CategoryRepository) update(ctx context.Context, id int, name, descripti
 		SET name = $2, description = NULLIF($3::text, '')
 		WHERE category_id = $1
 		RETURNING category_id, name, COALESCE(description, '')`, id, name, description))
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Category{}, errCategoryNotFound
+	}
+	if pgErrorCode(err) == pgUniqueViolation {
+		return Category{}, errCategoryNameTaken
 	}
 	if err != nil {
 		return Category{}, fmt.Errorf("update category %d: %w", id, err)
