@@ -1,0 +1,54 @@
+package catalogue
+
+import (
+	"context"
+	"fmt"
+)
+
+// CategoryService holds the category rules.
+type CategoryService struct {
+	repo *CategoryRepository
+}
+
+func NewCategoryService(repo *CategoryRepository) *CategoryService {
+	return &CategoryService{repo: repo}
+}
+
+func (s *CategoryService) fetchAll(ctx context.Context) ([]Category, error) {
+	categories, err := s.repo.fetchAll(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list categories: %w", err)
+	}
+	return categories, nil
+}
+
+func (s *CategoryService) fetchByID(ctx context.Context, id int) (Category, error) {
+	category, err := s.repo.fetchByID(ctx, id)
+	if err != nil {
+		return Category{}, fmt.Errorf("get category: %w", err)
+	}
+	return category, nil
+}
+
+func (s *CategoryService) create(ctx context.Context, name, description string) (Category, error) {
+	category, err := s.repo.create(ctx, name, description)
+	if err != nil {
+		return Category{}, fmt.Errorf("add category: %w", err)
+	}
+	return category, nil
+}
+
+func (s *CategoryService) update(ctx context.Context, id int, name, description string) (Category, error) {
+	category, err := s.repo.update(ctx, id, name, description)
+	if err != nil {
+		return Category{}, fmt.Errorf("change category: %w", err)
+	}
+	return category, nil
+}
+
+func (s *CategoryService) remove(ctx context.Context, id int) error {
+	if err := s.repo.remove(ctx, id); err != nil {
+		return fmt.Errorf("delete category: %w", err)
+	}
+	return nil
+}
