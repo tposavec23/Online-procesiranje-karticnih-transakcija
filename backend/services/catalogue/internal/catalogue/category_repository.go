@@ -12,6 +12,7 @@ import (
 
 var errCategoryNotFound = errors.New("category not found")
 var errCategoryNameTaken = errors.New("category name is taken")
+var errCategoryInUse = errors.New("category has articles")
 
 const (
 	pgUniqueViolation     = "23505"
@@ -115,6 +116,10 @@ func (r *CategoryRepository) update(ctx context.Context, id int, name, descripti
 
 func (r *CategoryRepository) remove(ctx context.Context, id int) error {
 	result, err := r.db.Exec(ctx, `DELETE FROM catalogue.category WHERE category_id = $1`, id)
+
+	if pgErrorCode(err) == pgForeignKeyViolation {
+		return errCategoryInUse
+	}
 	if err != nil {
 		return fmt.Errorf("delete category %d: %w", id, err)
 	}
