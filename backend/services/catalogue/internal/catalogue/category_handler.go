@@ -122,6 +122,8 @@ func (h *CategoryHandler) deleteCategory(w http.ResponseWriter, r *http.Request)
 	switch {
 	case errors.Is(err, errCategoryNotFound):
 		writeCategoryError(w, http.StatusNotFound, "category_not_found")
+	case errors.Is(err, errCategoryInUse):
+		writeCategoryError(w, http.StatusConflict, "category_in_use")
 	case err != nil:
 		log.Printf("delete category request: %v", err)
 		writeCategoryError(w, http.StatusInternalServerError, "failed to delete category")
