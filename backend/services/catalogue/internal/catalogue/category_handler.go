@@ -25,11 +25,14 @@ func NewCategoryHandler(service *CategoryService, tokens *auth.Tokens) *Category
 
 func (h *CategoryHandler) RegisterRoutes(mux *http.ServeMux) {
 	signedIn := h.tokens.Require
+	admin := h.tokens.RequireRole(auth.RoleAdmin)
+
+	// Any signed-in user can read categories, only an administrator can change them.
 	mux.Handle("GET /api/categories", signedIn(http.HandlerFunc(h.listCategories)))
 	mux.Handle("GET /api/categories/{id}", signedIn(http.HandlerFunc(h.getCategory)))
-	mux.Handle("POST /api/categories", signedIn(http.HandlerFunc(h.createCategory)))
-	mux.Handle("PUT /api/categories/{id}", signedIn(http.HandlerFunc(h.updateCategory)))
-	mux.Handle("DELETE /api/categories/{id}", signedIn(http.HandlerFunc(h.deleteCategory)))
+	mux.Handle("POST /api/categories", admin(http.HandlerFunc(h.createCategory)))
+	mux.Handle("PUT /api/categories/{id}", admin(http.HandlerFunc(h.updateCategory)))
+	mux.Handle("DELETE /api/categories/{id}", admin(http.HandlerFunc(h.deleteCategory)))
 }
 
 type categoryRequest struct {
