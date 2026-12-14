@@ -13,8 +13,6 @@ import (
 // A category request is tiny, so a larger body is refused.
 const maxCategoryBodyBytes = 16 << 10
 
-var fieldErr *fieldError
-
 // CategoryHandler translates HTTP requests into category service calls.
 type CategoryHandler struct {
 	service *CategoryService
@@ -77,9 +75,17 @@ func (h *CategoryHandler) createCategory(w http.ResponseWriter, r *http.Request)
 	}
 
 	category, err := h.service.create(r.Context(), req.Name, req.Description)
+
+	var fieldErr *fieldError
+
 	switch {
 	case errors.As(err, &fieldErr):
 		writeCategoryJSON(w, http.StatusBadRequest, fieldErr)
+	case errors.Is(err, errCategoryNameTaken):
+		writeCategoryJSON(w, http.StatusConflict, &fieldError{
+			Field: "name",
+			Code:  "name_taken",
+		})
 	case err != nil:
 		log.Printf("create category request: %v", err)
 		writeCategoryError(w, http.StatusInternalServerError, "failed to create category")
@@ -93,15 +99,24 @@ func (h *CategoryHandler) updateCategory(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
+
 	req, ok := decodeCategory(w, r)
 	if !ok {
 		return
 	}
 
 	category, err := h.service.update(r.Context(), id, req.Name, req.Description)
+
+	var fieldErr *fieldError
+
 	switch {
 	case errors.As(err, &fieldErr):
 		writeCategoryJSON(w, http.StatusBadRequest, fieldErr)
+	case errors.Is(err, errCategoryNameTaken):
+		writeCategoryJSON(w, http.StatusConflict, &fieldError{
+			Field: "name",
+			Code:  "name_taken",
+		})
 	case errors.Is(err, errCategoryNotFound):
 		writeCategoryError(w, http.StatusNotFound, "category_not_found")
 	case err != nil:
