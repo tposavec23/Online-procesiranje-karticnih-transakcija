@@ -25,6 +25,12 @@ class CategoryViewModel(
     private val _updateError = MutableStateFlow<String?>(null)
     val updateError: StateFlow<String?> = _updateError.asStateFlow()
 
+    private val _isDeleting = MutableStateFlow(false)
+    val isDeleting: StateFlow<Boolean> = _isDeleting.asStateFlow()
+
+    private val _deleteError = MutableStateFlow<String?>(null)
+    val deleteError: StateFlow<String?> = _deleteError.asStateFlow()
+
     val uiState: StateFlow<CategoryUiState> =
         _uiState.asStateFlow()
 
@@ -108,6 +114,38 @@ class CategoryViewModel(
                 )
             }
         }
+    }
+
+    fun deleteCategory(
+        id: Int,
+        onSuccess: () -> Unit
+    ) {
+        if (_isDeleting.value ||
+            _isCreating.value ||
+            _isUpdating.value
+        ) return
+
+        _isDeleting.value = true
+        _deleteError.value = null
+
+        viewModelScope.launch {
+            try {
+                repository.deleteCategory(id)
+
+                onSuccess()
+                loadCategories()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _deleteError.value = "Brisanje kategorije nije uspjelo."
+            } finally {
+                _isDeleting.value = false
+            }
+        }
+    }
+
+    fun clearDeleteError() {
+        _deleteError.value = null
     }
     fun clearUpdateError() {
         _updateError.value = null
