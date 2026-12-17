@@ -42,7 +42,10 @@ fun CategoryScreen(
     isUpdating: Boolean = false,
     updateError: String? = null,
     onClearUpdateError: () -> Unit = {},
-    onDeleteCategory: ((Category) -> Unit)? = null
+    onDeleteCategory: ((Int, () -> Unit) -> Unit)? = null,
+    isDeleting: Boolean = false,
+    deleteError: String? = null,
+    onClearDeleteError: () -> Unit = {}
 ) {
     var newCategoryName by rememberSaveable {
         mutableStateOf("")
@@ -52,9 +55,19 @@ fun CategoryScreen(
         mutableStateOf<Int?>(null)
     }
 
+    var categoryToDeleteId by rememberSaveable {
+        mutableStateOf<Int?>(null)
+    }
+
     val selectedCategory = (state as? CategoryUiState.Success)
         ?.categories
         ?.find { it.id == selectedCategoryId }
+
+    val categoryToDelete = (state as? CategoryUiState.Success)
+        ?.categories
+        ?.find { it.id == categoryToDeleteId }
+
+    val isBusy = isCreating || isUpdating || isDeleting
 
     Column(
         modifier = modifier
@@ -82,7 +95,7 @@ fun CategoryScreen(
                 onValueChange = {
                     newCategoryName = it.take(100)
                 },
-                enabled = !isCreating && !isUpdating,
+                enabled = !isBusy,
                 modifier = Modifier.weight(1f),
                 placeholder = {
                     Text("Nova kategorija")
@@ -104,8 +117,7 @@ fun CategoryScreen(
                     }
                 },
                 enabled = newCategoryName.isNotBlank() &&
-                        !isCreating &&
-                        !isUpdating &&
+                        !isBusy &&
                         onAddCategory != null,
                 modifier = Modifier.height(54.dp),
                 shape = RoundedCornerShape(14.dp),
@@ -192,8 +204,7 @@ fun CategoryScreen(
                                 category = category,
                                 onEdit = if (
                                     onEditCategory != null &&
-                                    !isCreating &&
-                                    !isUpdating
+                                    !isBusy
                                 ) {
                                     {
                                         onClearUpdateError()
@@ -202,8 +213,16 @@ fun CategoryScreen(
                                 } else {
                                     null
                                 },
-                                onDelete = onDeleteCategory?.let {
-                                    { it(category) }
+                                onDelete = if (
+                                    onDeleteCategory != null &&
+                                    !isBusy
+                                ) {
+                                    {
+                                        onClearDeleteError()
+                                        categoryToDeleteId = category.id
+                                    }
+                                } else {
+                                    null
                                 }
                             )
                         }
@@ -230,6 +249,24 @@ fun CategoryScreen(
                 ) {
                     selectedCategoryId = null
                     onClearUpdateError()
+                }
+            }
+        )
+    }
+
+    if (categoryToDelete != null) {
+        DeleteCategoryDialog(
+            category = categoryToDelete,
+            isDeleting = isDeleting,
+            errorMessage = deleteError,
+            onDismiss = {
+                categoryToDeleteId = null
+                onClearDeleteError()
+            },
+            onConfirm = {
+                onDeleteCategory?.invoke(categoryToDelete.id) {
+                    categoryToDeleteId = null
+                    onClearDeleteError()
                 }
             }
         )
@@ -356,7 +393,9 @@ private fun CategoryScreenPreview() {
             onEditCategory = { _, _, _, onSuccess ->
                 onSuccess()
             },
-            onDeleteCategory = {}
+            onDeleteCategory = { _, onSuccess ->
+                onSuccess()
+            }
         )
     }
 }
