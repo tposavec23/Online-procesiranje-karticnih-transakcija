@@ -19,6 +19,12 @@ class CategoryViewModel(
     private val _isCreating = MutableStateFlow(false)
     val isCreating: StateFlow<Boolean> = _isCreating.asStateFlow()
 
+    private val _isUpdating = MutableStateFlow(false)
+    val isUpdating: StateFlow<Boolean> = _isUpdating.asStateFlow()
+
+    private val _updateError = MutableStateFlow<String?>(null)
+    val updateError: StateFlow<String?> = _updateError.asStateFlow()
+
     val uiState: StateFlow<CategoryUiState> =
         _uiState.asStateFlow()
 
@@ -52,6 +58,39 @@ class CategoryViewModel(
             }
         }
     }
+    fun updateCategory(
+        id: Int,
+        name: String,
+        description: String,
+        onSuccess: () -> Unit
+    ) {
+        val trimmedName = name.trim()
+        val trimmedDescription = description.trim()
+
+        if (trimmedName.isBlank() || _isUpdating.value) return
+
+        _isUpdating.value = true
+        _updateError.value = null
+
+        viewModelScope.launch {
+            try {
+                repository.updateCategory(
+                    id,
+                    trimmedName,
+                    trimmedDescription
+                )
+
+                onSuccess()
+                loadCategories()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _updateError.value = "Uređivanje kategorije nije uspjelo."
+            } finally {
+                _isUpdating.value = false
+            }
+        }
+    }
     fun loadCategories() {
         viewModelScope.launch {
             _uiState.value = CategoryUiState.Loading
@@ -69,5 +108,8 @@ class CategoryViewModel(
                 )
             }
         }
+    }
+    fun clearUpdateError() {
+        _updateError.value = null
     }
 }
