@@ -104,7 +104,8 @@ func newAPI(t *testing.T, authorize authorizerFunc) api {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
 
-	transactions := transaction.NewService(repo, authorize, logger)
+	banks := []transaction.BankRoute{{Bank: "bank1", Prefixes: []string{"3"}, Authorizer: authorize}}
+	transactions := transaction.NewService(repo, banks, logger)
 
 	return api{handler: server.New(logger, tokens, transactions), tokens: tokens, logs: &logs}
 }

@@ -1,6 +1,6 @@
 # transaction
 
-Service `transaction` charges a card for the items of a merchant's sale. It stores the charge as a `pending` transaction, asks Bank 1 to authorize it through the bank-communication service and sets it to `approved` or `declined` by the bank's decision, or to `declined` when the bank cannot be reached. Only the last four digits of the card number are stored.
+Service `transaction` charges a card for the items of a merchant's sale. It stores the charge as a `pending` transaction, asks the bank of the card to authorize it through that bank's bank-communication service (a card number starting with 3 or 4 belongs to Bank 1, with 5 to Bank 2) and sets it to `approved` or `declined` by the bank's decision, or to `declined` when the bank cannot be reached. Only the last four digits of the card number are stored.
 
 ## Configuration
 
@@ -12,6 +12,7 @@ Every variable is required; the service does not start if one is missing or has 
 | `DATABASE_URL` | `postgres://sevenpay_admin:<password>@localhost:5433/sevenpay` | database with the `transaction` schema (`backend/docker/postgres/init`) |
 | `JWT_SECRET` | same as in the account service | secret that verifies the merchant's token, at least 32 bytes |
 | `BANK_COMMUNICATION_1_URL` | `http://localhost:8084` | base URL of the bank-communication service of Bank 1 |
+| `BANK_COMMUNICATION_2_URL` | `http://localhost:8086` | base URL of the bank-communication service of Bank 2 |
 
 ## Running locally
 
@@ -19,7 +20,8 @@ Start Bank simulator 1 and bank-communication as described in `backend/services/
 
 ```
 PORT=8083 DATABASE_URL=postgres://sevenpay_admin:<password>@localhost:5433/sevenpay \
-JWT_SECRET=<secret> BANK_COMMUNICATION_1_URL=http://localhost:8084 go run ./cmd/transaction
+JWT_SECRET=<secret> BANK_COMMUNICATION_1_URL=http://localhost:8084 \
+BANK_COMMUNICATION_2_URL=http://localhost:8086 go run ./cmd/transaction
 ```
 
 ## API
@@ -37,7 +39,7 @@ curl -si localhost:8083/api/transactions \
             {"code": "AFF-32-423", "unitPrice": 99, "quantity": 1}]}'
 ```
 
-The response is the transaction. A declined one also has a `declineReason`: `issuer_declined` when the bank declined it, `bank_unavailable` when the bank could not be reached or gave no valid answer within 8 s:
+The response is the transaction. A declined one also has a `declineReason`: `issuer_declined` when the bank declined it, `bank_unavailable` when the bank could not be reached or gave no valid answer within 8 s, `unknown_bank` when the card belongs to no bank, so none was asked:
 
 ```
 {"id": "019…", "merchantId": 1, "amount": 1299, "status": "approved", "bank": "bank1",
@@ -57,4 +59,4 @@ The response is the transaction. A declined one also has a `declineReason`: `iss
 
 ## Known limitation
 
-A charge declined as `bank_unavailable` after it was sent to the bank may still be approved by the bank later. To keep the services simple, it is not reversed; bank-communication logs such a late response, see its README.
+A charge declined as `bank_unavailable` after it was sent to the bank may still be approved by the bank later. To keep the services simple, it is not reversed; for Bank 1, bank-communication logs such a late response, see its README.

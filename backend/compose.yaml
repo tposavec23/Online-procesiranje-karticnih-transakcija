@@ -71,6 +71,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET:-}
       BANK_COMMUNICATION_1_URL: http://bank-communication:8084
+      BANK_COMMUNICATION_2_URL: http://bank-communication-2:8086
     ports:
       - "127.0.0.1:8083:8083"
     depends_on:

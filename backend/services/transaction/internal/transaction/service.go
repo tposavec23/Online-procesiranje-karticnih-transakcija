@@ -44,21 +44,21 @@ type ChargeRequest struct {
 
 // Service charges cards and keeps the transactions. It is safe for concurrent use.
 type Service struct {
-	repo       Repository
-	authorizer Authorizer
-	logger     *slog.Logger
+	repo   Repository
+	banks  []BankRoute
+	logger *slog.Logger
 }
 
-// NewService returns a Service that stores transactions in repo and asks authorizer to authorize them. It logs to
-// logger why a bank was unavailable.
-func NewService(repo Repository, authorizer Authorizer, logger *slog.Logger) *Service {
-	return &Service{repo: repo, authorizer: authorizer, logger: logger}
+// NewService returns a Service that stores transactions in repo and asks the bank of the card, one of banks, to
+// authorize them. It logs to logger why a bank was unavailable.
+func NewService(repo Repository, banks []BankRoute, logger *slog.Logger) *Service {
+	return &Service{repo: repo, banks: banks, logger: logger}
 }
 
-// Charge stores the charge as a pending transaction, asks the bank to authorize it and sets it to approved, or to
-// declined when the bank declines or cannot be reached; a declined charge is not an error. If a transaction with the
-// same idempotency key is already stored, it is returned and the bank is not asked again; created reports whether
-// the transaction was stored now.
+// Charge stores the charge as a pending transaction, asks the card's bank to authorize it and sets it to approved, or
+// to declined when the bank declines or cannot be reached, or when the card belongs to no bank; a declined charge is
+// not an error. If a transaction with the same idempotency key is already stored, it is returned and the bank is not
+// asked again; created reports whether the transaction was stored now.
 //
 // Errors: a *ValidationError for invalid items; ErrBankInvalidRequest, after which the transaction stays pending; any
 // other error comes from the repository.
@@ -68,6 +68,7 @@ func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction
 		return Transaction{}, false, err
 	}
 
+	route, isKnown := bankOf(req.Card, s.banks)
 	storeCtx, cancelStore := context.WithTimeout(ctx, storeTimeout)
 	defer cancelStore()
 
@@ -75,7 +76,7 @@ func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction
 		IdempotencyKey: req.IdempotencyKey,
 		MerchantID:     req.MerchantID,
 		Amount:         total,
-		Bank:           Bank1,
+		Bank:           route.Bank,
 		CardLast4:      req.Card.Last4(),
 	})
 	if err != nil {
@@ -84,12 +85,15 @@ func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction
 	if !created {
 		return tx, false, nil
 	}
+	if !isKnown {
+		return s.declineUnknownBank(ctx, tx.ID)
+	}
 
 	// Once stored, the charge is finished even if the merchant's request is cancelled: the bank may approve it anyway.
 	bankCtx, cancelBank := context.WithTimeout(context.WithoutCancel(ctx), bankTimeout)
 	defer cancelBank()
 
-	err = s.authorizer.Authorize(bankCtx, Authorization{Card: req.Card, Amount: total, Items: req.Items})
+	err = route.Authorizer.Authorize(bankCtx, Authorization{Card: req.Card, Amount: total, Items: req.Items})
 
 	resultCtx, cancelResult := context.WithTimeout(context.WithoutCancel(ctx), resultTimeout)
 	defer cancelResult()
@@ -110,6 +114,19 @@ func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction
 	}
 	if err != nil {
 		return Transaction{}, false, fmt.Errorf("save bank decision: %w", err)
+	}
+
+	return tx, true, nil
+}
+
+// declineUnknownBank declines a stored charge whose card belongs to none of the banks, so no bank is asked.
+func (s *Service) declineUnknownBank(ctx context.Context, id uuid.UUID) (tx Transaction, created bool, err error) {
+	resultCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), resultTimeout)
+	defer cancel()
+
+	tx, err = s.repo.Decline(resultCtx, id, DeclineReasonUnknownBank)
+	if err != nil {
+		return Transaction{}, false, fmt.Errorf("decline card of an unknown bank: %w", err)
 	}
 
 	return tx, true, nil

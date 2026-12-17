@@ -85,6 +85,11 @@ func (f authorizerFunc) Authorize(ctx context.Context, a transaction.Authorizati
 	return f(ctx, a)
 }
 
+// bank1Only returns Bank 1, which has the card of exampleRequest, as the only bank.
+func bank1Only(a transaction.Authorizer) []transaction.BankRoute {
+	return []transaction.BankRoute{{Bank: "bank1", Prefixes: []string{"3", "4"}, Authorizer: a}}
+}
+
 func exampleRequest(t *testing.T) transaction.ChargeRequest {
 	t.Helper()
 
@@ -115,13 +120,13 @@ func TestCharge_approved(t *testing.T) {
 	})
 	req := exampleRequest(t)
 
-	tx, created, err := transaction.NewService(repo, authorizer, discardLogger).Charge(t.Context(), req)
+	tx, created, err := transaction.NewService(repo, bank1Only(authorizer), discardLogger).Charge(t.Context(), req)
 
 	require.NoError(t, err)
 	assert.True(t, created)
 	assert.Equal(t, transaction.StatusApproved, tx.Status)
 	assert.Equal(t, transaction.Amount(1299), tx.Amount)
-	assert.Equal(t, transaction.Bank1, tx.Bank)
+	assert.Equal(t, transaction.Bank("bank1"), tx.Bank)
 	assert.Equal(t, "6173", tx.CardLast4)
 	assert.Equal(t, 7, tx.MerchantID)
 	assert.Equal(t, examplePAN, got.Card.PAN())
@@ -138,7 +143,7 @@ func TestCharge_declined(t *testing.T) {
 		return transaction.ErrBankDeclined
 	})
 
-	tx, created, err := transaction.NewService(repo, authorizer, discardLogger).Charge(t.Context(), exampleRequest(t))
+	tx, created, err := transaction.NewService(repo, bank1Only(authorizer), discardLogger).Charge(t.Context(), exampleRequest(t))
 
 	require.NoError(t, err, "a declined charge is a result, not an error")
 	assert.True(t, created)
@@ -155,7 +160,7 @@ func TestCharge_sameKey(t *testing.T) {
 		calls++
 		return nil
 	})
-	service := transaction.NewService(repo, authorizer, discardLogger)
+	service := transaction.NewService(repo, bank1Only(authorizer), discardLogger)
 	req := exampleRequest(t)
 	first, _, err := service.Charge(t.Context(), req)
 	require.NoError(t, err)
@@ -176,7 +181,7 @@ func TestCharge_bankUnavailable(t *testing.T) {
 		return errors.New("connection refused")
 	})
 
-	tx, created, err := transaction.NewService(repo, authorizer, discardLogger).Charge(t.Context(), exampleRequest(t))
+	tx, created, err := transaction.NewService(repo, bank1Only(authorizer), discardLogger).Charge(t.Context(), exampleRequest(t))
 
 	require.NoError(t, err, "an unavailable bank is a result, not an error")
 	assert.True(t, created)
@@ -193,7 +198,7 @@ func TestCharge_bankInvalidRequest(t *testing.T) {
 	})
 	req := exampleRequest(t)
 
-	_, _, err := transaction.NewService(repo, authorizer, discardLogger).Charge(t.Context(), req)
+	_, _, err := transaction.NewService(repo, bank1Only(authorizer), discardLogger).Charge(t.Context(), req)
 
 	require.ErrorIs(t, err, transaction.ErrBankInvalidRequest)
 	assert.Equal(t, transaction.StatusPending, repo.byKey[req.IdempotencyKey].Status, "the transaction stays pending")
@@ -206,7 +211,7 @@ func TestCharge_invalidRequest(t *testing.T) {
 	req := exampleRequest(t)
 	req.Items = nil
 
-	_, _, err := transaction.NewService(repo, authorizerFunc(nil), discardLogger).Charge(t.Context(), req)
+	_, _, err := transaction.NewService(repo, bank1Only(nil), discardLogger).Charge(t.Context(), req)
 
 	var verr *transaction.ValidationError
 	require.ErrorAs(t, err, &verr)
@@ -224,8 +229,71 @@ func TestCharge_requestCancelled(t *testing.T) {
 		return bankCtx.Err()
 	})
 
-	tx, _, err := transaction.NewService(repo, authorizer, discardLogger).Charge(ctx, exampleRequest(t))
+	tx, _, err := transaction.NewService(repo, bank1Only(authorizer), discardLogger).Charge(ctx, exampleRequest(t))
 
 	require.NoError(t, err, "a stored charge is finished even when the request is cancelled")
 	assert.Equal(t, transaction.StatusApproved, tx.Status)
+}
+
+func TestCharge_asksOnlyBankOfCard(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		pan  string
+		bank transaction.Bank
+	}{
+		{name: "bank 1", pan: "4242424242424242", bank: "bank1"},
+		{name: "bank 2", pan: "5555555555554444", bank: "bank2"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var asked []transaction.Bank
+			answerAs := func(b transaction.Bank) transaction.Authorizer {
+				return authorizerFunc(func(context.Context, transaction.Authorization) error {
+					asked = append(asked, b)
+					return nil
+				})
+			}
+			banks := []transaction.BankRoute{
+				{Bank: "bank1", Prefixes: []string{"3", "4"}, Authorizer: answerAs("bank1")},
+				{Bank: "bank2", Prefixes: []string{"5"}, Authorizer: answerAs("bank2")},
+			}
+			card, err := transaction.NewCard(tc.pan, "2812")
+			require.NoError(t, err)
+			req := exampleRequest(t)
+			req.Card = card
+
+			tx, _, err := transaction.NewService(newFakeRepository(), banks, discardLogger).Charge(t.Context(), req)
+
+			require.NoError(t, err)
+			assert.Equal(t, tc.bank, tx.Bank)
+			assert.Equal(t, []transaction.Bank{tc.bank}, asked)
+		})
+	}
+}
+
+func TestCharge_unknownBank(t *testing.T) {
+	t.Parallel()
+
+	calls := 0
+	authorizer := authorizerFunc(func(context.Context, transaction.Authorization) error {
+		calls++
+		return nil
+	})
+	card, err := transaction.NewCard("6011111111111117", "2812")
+	require.NoError(t, err)
+	req := exampleRequest(t)
+	req.Card = card
+
+	tx, created, err := transaction.NewService(newFakeRepository(), bank1Only(authorizer), discardLogger).
+		Charge(t.Context(), req)
+
+	require.NoError(t, err, "a card of an unknown bank is a declined charge, not an error")
+	assert.True(t, created)
+	assert.Equal(t, transaction.StatusDeclined, tx.Status)
+	assert.Equal(t, transaction.DeclineReasonUnknownBank, tx.DeclineReason)
+	assert.Equal(t, 0, calls, "no bank must be asked")
 }

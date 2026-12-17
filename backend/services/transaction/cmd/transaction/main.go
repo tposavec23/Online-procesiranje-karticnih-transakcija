@@ -27,6 +27,7 @@ type config struct {
 	databaseURL           string
 	jwtSecret             string
 	bankCommunication1URL string
+	bankCommunication2URL string
 }
 
 func main() {
@@ -52,6 +53,10 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 	if err != nil {
 		return fmt.Errorf("BANK_COMMUNICATION_1_URL: %w", err)
 	}
+	bank2, err := bank.New(cfg.bankCommunication2URL)
+	if err != nil {
+		return fmt.Errorf("BANK_COMMUNICATION_2_URL: %w", err)
+	}
 	logger := slog.New(slog.NewJSONHandler(stdout, nil))
 
 	pool, err := pgxpool.New(ctx, cfg.databaseURL)
@@ -63,7 +68,12 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 		return fmt.Errorf("ping database: %w", err)
 	}
 
-	transactions := transaction.NewService(postgres.NewTransactionRepository(pool), bank1, logger)
+	// A new bank needs only its client above and a line here.
+	banks := []transaction.BankRoute{
+		{Bank: "bank1", Prefixes: []string{"3", "4"}, Authorizer: bank1},
+		{Bank: "bank2", Prefixes: []string{"5"}, Authorizer: bank2},
+	}
+	transactions := transaction.NewService(postgres.NewTransactionRepository(pool), banks, logger)
 	srv := &http.Server{
 		Addr:              ":" + cfg.port,
 		Handler:           server.New(logger, tokens, transactions),
@@ -100,6 +110,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		databaseURL:           getenv("DATABASE_URL"),
 		jwtSecret:             getenv("JWT_SECRET"),
 		bankCommunication1URL: getenv("BANK_COMMUNICATION_1_URL"),
+		bankCommunication2URL: getenv("BANK_COMMUNICATION_2_URL"),
 	}
 	switch {
 	case cfg.port == "":
@@ -110,6 +121,8 @@ func loadConfig(getenv func(string) string) (config, error) {
 		return config{}, errors.New("JWT_SECRET is not set")
 	case cfg.bankCommunication1URL == "":
 		return config{}, errors.New("BANK_COMMUNICATION_1_URL is not set")
+	case cfg.bankCommunication2URL == "":
+		return config{}, errors.New("BANK_COMMUNICATION_2_URL is not set")
 	}
 
 	return cfg, nil
