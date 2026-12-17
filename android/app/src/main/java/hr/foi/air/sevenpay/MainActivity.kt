@@ -22,6 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import hr.foi.air.sevenpay.core.model.Article
 import hr.foi.air.sevenpay.core.model.Role
 import hr.foi.air.sevenpay.core.model.User
@@ -38,9 +41,11 @@ import hr.foi.air.sevenpay.ui.admin.users.UserListScreen
 import hr.foi.air.sevenpay.ui.admin.users.UserListViewModel
 import hr.foi.air.sevenpay.ui.catalogue.cart.CartScreen
 import hr.foi.air.sevenpay.ui.catalogue.cart.CartViewModel
+import hr.foi.air.sevenpay.ui.catalogue.category.CategoryViewModel
 import hr.foi.air.sevenpay.ui.catalogue.detail.ArticleDetailRoute
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueScreen
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueViewModel
+import hr.foi.air.sevenpay.ui.categories.CategoryScreen
 import hr.foi.air.sevenpay.ui.login.LoginScreen
 import hr.foi.air.sevenpay.ui.login.LoginViewModel
 import hr.foi.air.sevenpay.ui.payment.PaymentRoute
@@ -208,7 +213,6 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             initialQuery = catalogueViewModel.currentQuery,
                             onQueryChange = catalogueViewModel::onQueryChange,
                             onClearQuery = catalogueViewModel::clearQuery
-
                         )
                     }
                 }
@@ -391,8 +395,36 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                     onLogoutClick = onLogout
                 )
 
-                AdminTab.ARTICLES,
-                AdminTab.CATEGORIES -> Text(selectedTab.title)
+                AdminTab.ARTICLES -> Text(selectedTab.title)
+
+                AdminTab.CATEGORIES -> {
+                    val categoryViewModel: CategoryViewModel = viewModel(
+                        key = "categories-${user.id}",
+                        factory = viewModelFactory {
+                            initializer {
+                                val application =
+                                    this[APPLICATION_KEY] as SevenPayApplication
+
+                                CategoryViewModel(
+                                    application.container.categoryRepository
+                                )
+                            }
+                        }
+                    )
+
+                    val uiState by categoryViewModel.uiState
+                        .collectAsStateWithLifecycle()
+
+                    val isCreating by categoryViewModel.isCreating
+                        .collectAsStateWithLifecycle()
+
+                    CategoryScreen(
+                        state = uiState,
+                        onRetry = categoryViewModel::loadCategories,
+                        onAddCategory = categoryViewModel::createCategory,
+                        isCreating = isCreating
+                    )
+                }
             }
         }
     }
