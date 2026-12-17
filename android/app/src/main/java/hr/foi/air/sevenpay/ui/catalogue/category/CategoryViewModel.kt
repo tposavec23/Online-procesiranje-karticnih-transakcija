@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import hr.foi.air.sevenpay.core.data.CategoryRepository
 import hr.foi.air.sevenpay.core.exception.CategoryInUseException
+import hr.foi.air.sevenpay.core.exception.CategoryNameTakenException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,8 +63,12 @@ class CategoryViewModel(
                 _messages.send("Kategorija je uspješno dodana.")
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: CategoryNameTakenException) {
+                _messages.send(
+                    "Kategorija s tim nazivom već postoji."
+                )
             } catch (e: Exception) {
-                _uiState.value = CategoryUiState.Error(
+                _messages.send(
                     "Dodavanje kategorije nije uspjelo."
                 )
             } finally {
@@ -100,6 +105,9 @@ class CategoryViewModel(
                 _messages.send("Promjene kategorije su spremljene.")
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: CategoryNameTakenException) {
+                _updateError.value =
+                    "Kategorija s tim nazivom već postoji."
             } catch (e: Exception) {
                 _updateError.value =
                     "Uređivanje kategorije nije uspjelo."
