@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import hr.foi.air.sevenpay.core.data.CategoryRepository
 import hr.foi.air.sevenpay.core.exception.CategoryInUseException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 class CategoryViewModel(
@@ -33,6 +35,9 @@ class CategoryViewModel(
     private val _deleteError = MutableStateFlow<String?>(null)
     val deleteError: StateFlow<String?> = _deleteError.asStateFlow()
 
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
+
     init {
         loadCategories()
     }
@@ -53,6 +58,8 @@ class CategoryViewModel(
 
                 onSuccess()
                 loadCategories()
+
+                _messages.send("Kategorija je uspješno dodana.")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -89,6 +96,8 @@ class CategoryViewModel(
 
                 onSuccess()
                 loadCategories()
+
+                _messages.send("Promjene kategorije su spremljene.")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -122,6 +131,8 @@ class CategoryViewModel(
 
                 onSuccess()
                 loadCategories()
+
+                _messages.send("Kategorija je uspješno obrisana.")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: CategoryInUseException) {
