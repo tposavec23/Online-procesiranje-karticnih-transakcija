@@ -418,11 +418,21 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                     val isCreating by categoryViewModel.isCreating
                         .collectAsStateWithLifecycle()
 
+                    val isUpdating by categoryViewModel.isUpdating
+                        .collectAsStateWithLifecycle()
+
+                    val updateError by categoryViewModel.updateError
+                        .collectAsStateWithLifecycle()
+
                     CategoryScreen(
                         state = uiState,
                         onRetry = categoryViewModel::loadCategories,
                         onAddCategory = categoryViewModel::createCategory,
-                        isCreating = isCreating
+                        isCreating = isCreating,
+                        onEditCategory = categoryViewModel::updateCategory,
+                        isUpdating = isUpdating,
+                        updateError = updateError,
+                        onClearUpdateError = categoryViewModel::clearUpdateError
                     )
                 }
             }
