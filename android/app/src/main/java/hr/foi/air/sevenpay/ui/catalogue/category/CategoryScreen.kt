@@ -36,7 +36,8 @@ fun CategoryScreen(
     state: CategoryUiState,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    onAddCategory: ((String) -> Unit)? = null,
+    onAddCategory: ((String, () -> Unit) -> Unit)? = null,
+    isCreating: Boolean = false,
     onEditCategory: ((Category) -> Unit)? = null,
     onDeleteCategory: ((Category) -> Unit)? = null
 ) {
@@ -68,8 +69,9 @@ fun CategoryScreen(
             OutlinedTextField(
                 value = newCategoryName,
                 onValueChange = {
-                    newCategoryName = it
+                    newCategoryName = it.take(100)
                 },
+                enabled = !isCreating,
                 modifier = Modifier.weight(1f),
                 placeholder = {
                     Text("Nova kategorija")
@@ -86,9 +88,12 @@ fun CategoryScreen(
 
             Button(
                 onClick = {
-                    onAddCategory?.invoke(newCategoryName.trim())
+                    onAddCategory?.invoke(newCategoryName.trim()) {
+                        newCategoryName = ""
+                    }
                 },
                 enabled = newCategoryName.isNotBlank() &&
+                        !isCreating &&
                         onAddCategory != null,
                 modifier = Modifier.height(54.dp),
                 shape = RoundedCornerShape(14.dp),
@@ -96,15 +101,23 @@ fun CategoryScreen(
                     containerColor = Raspberry
                 )
             ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
+                if (isCreating) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
 
-                Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(4.dp))
 
-                Text("Dodaj")
+                    Text("Dodaj")
+                }
             }
         }
 
@@ -296,7 +309,7 @@ private fun CategoryScreenPreview() {
                 )
             ),
             onRetry = {},
-            onAddCategory = {},
+            onAddCategory = { _, _ -> },
             onEditCategory = {},
             onDeleteCategory = {}
         )
