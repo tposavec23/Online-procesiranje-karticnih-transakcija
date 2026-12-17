@@ -1,9 +1,10 @@
 package hr.foi.air.sevenpay.core.data
 
+import hr.foi.air.sevenpay.core.exception.CategoryInUseException
+import hr.foi.air.sevenpay.core.exception.CategoryNameTakenException
 import hr.foi.air.sevenpay.core.model.Category
 import hr.foi.air.sevenpay.core.network.CategoryApi
 import hr.foi.air.sevenpay.core.network.model.CategoryRequest
-import hr.foi.air.sevenpay.core.exception.CategoryInUseException
 import retrofit2.HttpException
 
 interface CategoryRepository {
@@ -30,24 +31,53 @@ class NetworkCategoryRepository(
     private val api: CategoryApi
 ) : CategoryRepository {
 
-    override suspend fun getCategories(): List<Category> =
-        api.getCategories()
+    override suspend fun getCategories(): List<Category> {
+        return api.getCategories()
+    }
 
-    override suspend fun getCategory(id: Int): Category =
-        api.getCategory(id)
+    override suspend fun getCategory(id: Int): Category {
+        return api.getCategory(id)
+    }
 
     override suspend fun createCategory(
         name: String,
         description: String
-    ): Category =
-        api.createCategory(CategoryRequest(name, description))
+    ): Category {
+        try {
+            return api.createCategory(
+                CategoryRequest(
+                    name = name,
+                    description = description
+                )
+            )
+        } catch (e: HttpException) {
+            if (e.code() == 409) {
+                throw CategoryNameTakenException()
+            }
+            throw e
+        }
+    }
 
     override suspend fun updateCategory(
         id: Int,
         name: String,
         description: String
-    ): Category =
-        api.updateCategory(id, CategoryRequest(name, description))
+    ): Category {
+        try {
+            return api.updateCategory(
+                id,
+                CategoryRequest(
+                    name = name,
+                    description = description
+                )
+            )
+        } catch (e: HttpException) {
+            if (e.code() == 409) {
+                throw CategoryNameTakenException()
+            }
+            throw e
+        }
+    }
 
     override suspend fun deleteCategory(id: Int) {
         try {
