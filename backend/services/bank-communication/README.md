@@ -9,10 +9,10 @@ Every variable is required; the service does not start if one is missing or has 
 | Variable | Local value | Meaning |
 |---|---|---|
 | `PORT` | `8084` | port of the HTTP API |
-| `BANK_PROTOCOL` | `h2h` | bank of this instance: `h2h` for Bank 1 |
-| `BANK_ADDR` | `localhost:8085` | address of the bank (Bank simulator 1) |
-| `BANK_TID` | `TT000008` | terminal ID sent to the bank (DE41), 8 characters of `0-9 A-Z a-z _` |
-| `BANK_MID` | `TMP000000000001` | merchant ID sent to the bank (DE42), 15 characters of `0-9 A-Z a-z _` |
+| `BANK_PROTOCOL` | `h2h` | bank of this instance: `h2h` for Bank 1, `http` for Bank 2 |
+| `BANK_ADDR` | `localhost:8085` | address of the bank; for Bank 2 a URL, `http://localhost:8087` |
+| `BANK_TID` | `TT000008` | only for Bank 1: terminal ID sent to the bank (DE41), 8 characters of `0-9 A-Z a-z _` |
+| `BANK_MID` | `TMP000000000001` | only for Bank 1: merchant ID sent to the bank (DE42), 15 characters of `0-9 A-Z a-z _` |
 
 ## Running locally
 

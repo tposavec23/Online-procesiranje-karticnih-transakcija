@@ -100,5 +100,26 @@ services:
       PORT: "8085"
       BANK_PROTOCOL: h2h
 
+  bank-communication-2:
+    build:
+      context: .
+      args:
+        SERVICE: bank-communication
+    profiles: [all]
+    environment:
+      PORT: "8086"
+      BANK_PROTOCOL: http
+      BANK_ADDR: http://bank-simulator-2:8087
+
+  bank-simulator-2:
+    build:
+      context: .
+      args:
+        SERVICE: bank-simulator
+    profiles: [all]
+    environment:
+      PORT: "8087"
+      BANK_PROTOCOL: http
+
 volumes:
   postgres-data:
