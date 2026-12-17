@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import hr.foi.air.sevenpay.core.data.CategoryRepository
 import hr.foi.air.sevenpay.core.exception.CategoryInUseException
 import hr.foi.air.sevenpay.core.exception.CategoryNameTakenException
+import hr.foi.air.sevenpay.core.exception.CategoryValidationException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,6 +68,8 @@ class CategoryViewModel(
                 _messages.send(
                     "Kategorija s tim nazivom već postoji."
                 )
+            } catch (e: CategoryValidationException) {
+                _messages.send(validationMessage(e))
             } catch (e: Exception) {
                 _messages.send(
                     "Dodavanje kategorije nije uspjelo."
@@ -108,6 +111,8 @@ class CategoryViewModel(
             } catch (e: CategoryNameTakenException) {
                 _updateError.value =
                     "Kategorija s tim nazivom već postoji."
+            } catch (e: CategoryValidationException) {
+                _updateError.value = validationMessage(e)
             } catch (e: Exception) {
                 _updateError.value =
                     "Uređivanje kategorije nije uspjelo."
@@ -175,6 +180,33 @@ class CategoryViewModel(
                     "Dohvat kategorija nije uspio."
                 )
             }
+        }
+    }
+
+    private fun validationMessage(
+        exception: CategoryValidationException
+    ): String {
+        return when (exception.field) {
+            "name" -> when (exception.code) {
+                "required" ->
+                    "Naziv kategorije je obavezan."
+
+                "too_long" ->
+                    "Naziv kategorije može sadržavati najviše 100 znakova."
+
+                else ->
+                    "Naziv kategorije nije ispravan."
+            }
+
+            "description" -> when (exception.code) {
+                "too_long" ->
+                    "Opis kategorije može sadržavati najviše 500 znakova."
+
+                else ->
+                    "Opis kategorije nije ispravan."
+            }
+
+            else -> "Provjerite unesene podatke."
         }
     }
 }

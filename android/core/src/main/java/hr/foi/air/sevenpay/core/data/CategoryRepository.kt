@@ -1,9 +1,12 @@
 package hr.foi.air.sevenpay.core.data
 
+import com.google.gson.Gson
 import hr.foi.air.sevenpay.core.exception.CategoryInUseException
 import hr.foi.air.sevenpay.core.exception.CategoryNameTakenException
+import hr.foi.air.sevenpay.core.exception.CategoryValidationException
 import hr.foi.air.sevenpay.core.model.Category
 import hr.foi.air.sevenpay.core.network.CategoryApi
+import hr.foi.air.sevenpay.core.network.model.ApiFieldError
 import hr.foi.air.sevenpay.core.network.model.CategoryRequest
 import retrofit2.HttpException
 
@@ -51,10 +54,7 @@ class NetworkCategoryRepository(
                 )
             )
         } catch (e: HttpException) {
-            if (e.code() == 409) {
-                throw CategoryNameTakenException()
-            }
-            throw e
+            handleSaveError(e)
         }
     }
 
@@ -72,10 +72,7 @@ class NetworkCategoryRepository(
                 )
             )
         } catch (e: HttpException) {
-            if (e.code() == 409) {
-                throw CategoryNameTakenException()
-            }
-            throw e
+            handleSaveError(e)
         }
     }
 
@@ -87,6 +84,28 @@ class NetworkCategoryRepository(
                 throw CategoryInUseException()
             }
             throw e
+        }
+    }
+
+    private fun handleSaveError(e: HttpException): Nothing {
+        when (e.code()) {
+            400 -> {
+                val fieldError = runCatching {
+                    Gson().fromJson(
+                        e.response()?.errorBody()?.string(),
+                        ApiFieldError::class.java
+                    )
+                }.getOrNull()
+
+                throw CategoryValidationException(
+                    field = fieldError?.field,
+                    code = fieldError?.error
+                )
+            }
+
+            409 -> throw CategoryNameTakenException()
+
+            else -> throw e
         }
     }
 }
