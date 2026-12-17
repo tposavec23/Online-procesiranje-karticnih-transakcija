@@ -3,6 +3,8 @@ package hr.foi.air.sevenpay.core.data
 import hr.foi.air.sevenpay.core.model.Category
 import hr.foi.air.sevenpay.core.network.CategoryApi
 import hr.foi.air.sevenpay.core.network.model.CategoryRequest
+import hr.foi.air.sevenpay.core.exception.CategoryInUseException
+import retrofit2.HttpException
 
 interface CategoryRepository {
 
@@ -47,6 +49,14 @@ class NetworkCategoryRepository(
     ): Category =
         api.updateCategory(id, CategoryRequest(name, description))
 
-    override suspend fun deleteCategory(id: Int) =
-        api.deleteCategory(id)
+    override suspend fun deleteCategory(id: Int) {
+        try {
+            api.deleteCategory(id)
+        } catch (e: HttpException) {
+            if (e.code() == 409) {
+                throw CategoryInUseException()
+            }
+            throw e
+        }
+    }
 }
