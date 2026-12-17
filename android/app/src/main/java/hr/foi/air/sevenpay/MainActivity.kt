@@ -424,6 +424,12 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                     val updateError by categoryViewModel.updateError
                         .collectAsStateWithLifecycle()
 
+                    val isDeleting by categoryViewModel.isDeleting
+                        .collectAsStateWithLifecycle()
+
+                    val deleteError by categoryViewModel.deleteError
+                        .collectAsStateWithLifecycle()
+
                     CategoryScreen(
                         state = uiState,
                         onRetry = categoryViewModel::loadCategories,
@@ -432,7 +438,11 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                         onEditCategory = categoryViewModel::updateCategory,
                         isUpdating = isUpdating,
                         updateError = updateError,
-                        onClearUpdateError = categoryViewModel::clearUpdateError
+                        onClearUpdateError = categoryViewModel::clearUpdateError,
+                        onDeleteCategory = categoryViewModel::deleteCategory,
+                        isDeleting = isDeleting,
+                        deleteError = deleteError,
+                        onClearDeleteError = categoryViewModel::clearDeleteError
                     )
                 }
             }
