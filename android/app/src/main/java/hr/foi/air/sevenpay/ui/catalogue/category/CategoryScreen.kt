@@ -38,12 +38,23 @@ fun CategoryScreen(
     modifier: Modifier = Modifier,
     onAddCategory: ((String, () -> Unit) -> Unit)? = null,
     isCreating: Boolean = false,
-    onEditCategory: ((Category) -> Unit)? = null,
+    onEditCategory: ((Int, String, String, () -> Unit) -> Unit)? = null,
+    isUpdating: Boolean = false,
+    updateError: String? = null,
+    onClearUpdateError: () -> Unit = {},
     onDeleteCategory: ((Category) -> Unit)? = null
 ) {
     var newCategoryName by rememberSaveable {
         mutableStateOf("")
     }
+
+    var selectedCategoryId by rememberSaveable {
+        mutableStateOf<Int?>(null)
+    }
+
+    val selectedCategory = (state as? CategoryUiState.Success)
+        ?.categories
+        ?.find { it.id == selectedCategoryId }
 
     Column(
         modifier = modifier
@@ -71,7 +82,7 @@ fun CategoryScreen(
                 onValueChange = {
                     newCategoryName = it.take(100)
                 },
-                enabled = !isCreating,
+                enabled = !isCreating && !isUpdating,
                 modifier = Modifier.weight(1f),
                 placeholder = {
                     Text("Nova kategorija")
@@ -94,6 +105,7 @@ fun CategoryScreen(
                 },
                 enabled = newCategoryName.isNotBlank() &&
                         !isCreating &&
+                        !isUpdating &&
                         onAddCategory != null,
                 modifier = Modifier.height(54.dp),
                 shape = RoundedCornerShape(14.dp),
@@ -178,8 +190,17 @@ fun CategoryScreen(
                         ) { category ->
                             CategoryCard(
                                 category = category,
-                                onEdit = onEditCategory?.let {
-                                    { it(category) }
+                                onEdit = if (
+                                    onEditCategory != null &&
+                                    !isCreating &&
+                                    !isUpdating
+                                ) {
+                                    {
+                                        onClearUpdateError()
+                                        selectedCategoryId = category.id
+                                    }
+                                } else {
+                                    null
                                 },
                                 onDelete = onDeleteCategory?.let {
                                     { it(category) }
@@ -190,6 +211,28 @@ fun CategoryScreen(
                 }
             }
         }
+    }
+
+    if (selectedCategory != null) {
+        EditCategoryDialog(
+            category = selectedCategory,
+            isUpdating = isUpdating,
+            errorMessage = updateError,
+            onDismiss = {
+                selectedCategoryId = null
+                onClearUpdateError()
+            },
+            onSave = { name, description ->
+                onEditCategory?.invoke(
+                    selectedCategory.id,
+                    name,
+                    description
+                ) {
+                    selectedCategoryId = null
+                    onClearUpdateError()
+                }
+            }
+        )
     }
 }
 
@@ -310,7 +353,9 @@ private fun CategoryScreenPreview() {
             ),
             onRetry = {},
             onAddCategory = { _, _ -> },
-            onEditCategory = {},
+            onEditCategory = { _, _, _, onSuccess ->
+                onSuccess()
+            },
             onDeleteCategory = {}
         )
     }
