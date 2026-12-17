@@ -19,7 +19,7 @@ Every variable is required; the service does not start if one is missing or has 
 Bank simulator 1 can be started before or after this service, which connects to it on its own. From `backend/services/bank-simulator`:
 
 ```
-PORT=8085 go run ./cmd/bank-simulator
+PORT=8085 BANK_PROTOCOL=h2h go run ./cmd/bank-simulator
 ```
 
 Then from this folder:

@@ -98,6 +98,7 @@ services:
     profiles: [all]
     environment:
       PORT: "8085"
+      BANK_PROTOCOL: h2h
 
 volumes:
   postgres-data:
