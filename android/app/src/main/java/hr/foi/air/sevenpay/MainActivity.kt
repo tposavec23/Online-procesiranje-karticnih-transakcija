@@ -430,6 +430,14 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                     val deleteError by categoryViewModel.deleteError
                         .collectAsStateWithLifecycle()
 
+                    LaunchedEffect(categoryViewModel) {
+                        categoryViewModel.messages.collect { message ->
+                            withTimeoutOrNull(2000L) {
+                                snackbarHostState.showSnackbar(message)
+                            }
+                        }
+                    }
+
                     CategoryScreen(
                         state = uiState,
                         onRetry = categoryViewModel::loadCategories,
