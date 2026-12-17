@@ -3,6 +3,7 @@ package hr.foi.air.sevenpay.ui.catalogue.category
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import hr.foi.air.sevenpay.core.data.CategoryRepository
+import hr.foi.air.sevenpay.core.exception.CategoryInUseException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ class CategoryViewModel(
 
     private val _uiState =
         MutableStateFlow<CategoryUiState>(CategoryUiState.Loading)
+    val uiState: StateFlow<CategoryUiState> = _uiState.asStateFlow()
 
     private val _isCreating = MutableStateFlow(false)
     val isCreating: StateFlow<Boolean> = _isCreating.asStateFlow()
@@ -30,9 +32,6 @@ class CategoryViewModel(
 
     private val _deleteError = MutableStateFlow<String?>(null)
     val deleteError: StateFlow<String?> = _deleteError.asStateFlow()
-
-    val uiState: StateFlow<CategoryUiState> =
-        _uiState.asStateFlow()
 
     init {
         loadCategories()
@@ -51,19 +50,21 @@ class CategoryViewModel(
         viewModelScope.launch {
             try {
                 repository.createCategory(trimmedName, "")
+
                 onSuccess()
                 loadCategories()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _uiState.value = CategoryUiState.Error(
-                    "Dodavanje kategorije nazalost nije uspjelo."
+                    "Dodavanje kategorije nije uspjelo."
                 )
             } finally {
                 _isCreating.value = false
             }
         }
     }
+
     fun updateCategory(
         id: Int,
         name: String,
@@ -91,29 +92,16 @@ class CategoryViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _updateError.value = "Uređivanje kategorije nije uspjelo."
+                _updateError.value =
+                    "Uređivanje kategorije nije uspjelo."
             } finally {
                 _isUpdating.value = false
             }
         }
     }
-    fun loadCategories() {
-        viewModelScope.launch {
-            _uiState.value = CategoryUiState.Loading
 
-            try {
-                val categories = repository.getCategories()
-
-                _uiState.value = CategoryUiState.Success(categories)
-
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _uiState.value = CategoryUiState.Error(
-                    "Dohvat kategorija nije uspio."
-                )
-            }
-        }
+    fun clearUpdateError() {
+        _updateError.value = null
     }
 
     fun deleteCategory(
@@ -136,8 +124,13 @@ class CategoryViewModel(
                 loadCategories()
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: CategoryInUseException) {
+                _deleteError.value =
+                    "Kategoriju nije moguće obrisati jer su joj " +
+                            "pridruženi artikli."
             } catch (e: Exception) {
-                _deleteError.value = "Brisanje kategorije nije uspjelo."
+                _deleteError.value =
+                    "Brisanje kategorije nije uspjelo."
             } finally {
                 _isDeleting.value = false
             }
@@ -147,7 +140,22 @@ class CategoryViewModel(
     fun clearDeleteError() {
         _deleteError.value = null
     }
-    fun clearUpdateError() {
-        _updateError.value = null
+
+    fun loadCategories() {
+        viewModelScope.launch {
+            _uiState.value = CategoryUiState.Loading
+
+            try {
+                val categories = repository.getCategories()
+
+                _uiState.value = CategoryUiState.Success(categories)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.value = CategoryUiState.Error(
+                    "Dohvat kategorija nije uspio."
+                )
+            }
+        }
     }
 }
