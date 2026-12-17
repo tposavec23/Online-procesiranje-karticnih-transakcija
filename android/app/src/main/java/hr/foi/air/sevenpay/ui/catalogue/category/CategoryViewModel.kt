@@ -16,6 +16,9 @@ class CategoryViewModel(
     private val _uiState =
         MutableStateFlow<CategoryUiState>(CategoryUiState.Loading)
 
+    private val _isCreating = MutableStateFlow(false)
+    val isCreating: StateFlow<Boolean> = _isCreating.asStateFlow()
+
     val uiState: StateFlow<CategoryUiState> =
         _uiState.asStateFlow()
 
@@ -23,6 +26,32 @@ class CategoryViewModel(
         loadCategories()
     }
 
+    fun createCategory(
+        name: String,
+        onSuccess: () -> Unit
+    ) {
+        val trimmedName = name.trim()
+
+        if (trimmedName.isBlank() || _isCreating.value) return
+
+        _isCreating.value = true
+
+        viewModelScope.launch {
+            try {
+                repository.createCategory(trimmedName, "")
+                onSuccess()
+                loadCategories()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.value = CategoryUiState.Error(
+                    "Dodavanje kategorije nije uspjelo."
+                )
+            } finally {
+                _isCreating.value = false
+            }
+        }
+    }
     fun loadCategories() {
         viewModelScope.launch {
             _uiState.value = CategoryUiState.Loading
