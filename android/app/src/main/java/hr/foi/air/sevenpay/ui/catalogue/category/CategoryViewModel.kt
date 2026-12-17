@@ -45,7 +45,7 @@ class CategoryViewModel(
                 throw e
             } catch (e: Exception) {
                 _uiState.value = CategoryUiState.Error(
-                    "Dodavanje kategorije nije uspjelo."
+                    "Dodavanje kategorije nazalost nije uspjelo."
                 )
             } finally {
                 _isCreating.value = false
