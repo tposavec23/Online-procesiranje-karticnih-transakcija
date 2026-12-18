@@ -47,7 +47,7 @@ func (h *CategoryHandler) listCategories(w http.ResponseWriter, r *http.Request)
 		writeCategoryError(w, http.StatusInternalServerError, "failed to load categories")
 		return
 	}
-	writeCategoryJSON(w, http.StatusOK, categories)
+	writeJSONWithStatus(w, http.StatusOK, categories)
 }
 
 func (h *CategoryHandler) getCategory(w http.ResponseWriter, r *http.Request) {
@@ -64,7 +64,7 @@ func (h *CategoryHandler) getCategory(w http.ResponseWriter, r *http.Request) {
 		log.Printf("get category request: %v", err)
 		writeCategoryError(w, http.StatusInternalServerError, "failed to load category")
 	default:
-		writeCategoryJSON(w, http.StatusOK, category)
+		writeJSONWithStatus(w, http.StatusOK, category)
 	}
 }
 
@@ -80,9 +80,9 @@ func (h *CategoryHandler) createCategory(w http.ResponseWriter, r *http.Request)
 
 	switch {
 	case errors.As(err, &fieldErr):
-		writeCategoryJSON(w, http.StatusBadRequest, fieldErr)
+		writeJSONWithStatus(w, http.StatusBadRequest, fieldErr)
 	case errors.Is(err, errCategoryNameTaken):
-		writeCategoryJSON(w, http.StatusConflict, &fieldError{
+		writeJSONWithStatus(w, http.StatusConflict, &fieldError{
 			Field: "name",
 			Code:  "name_taken",
 		})
@@ -90,7 +90,7 @@ func (h *CategoryHandler) createCategory(w http.ResponseWriter, r *http.Request)
 		log.Printf("create category request: %v", err)
 		writeCategoryError(w, http.StatusInternalServerError, "failed to create category")
 	default:
-		writeCategoryJSON(w, http.StatusCreated, category)
+		writeJSONWithStatus(w, http.StatusCreated, category)
 	}
 }
 
@@ -111,9 +111,9 @@ func (h *CategoryHandler) updateCategory(w http.ResponseWriter, r *http.Request)
 
 	switch {
 	case errors.As(err, &fieldErr):
-		writeCategoryJSON(w, http.StatusBadRequest, fieldErr)
+		writeJSONWithStatus(w, http.StatusBadRequest, fieldErr)
 	case errors.Is(err, errCategoryNameTaken):
-		writeCategoryJSON(w, http.StatusConflict, &fieldError{
+		writeJSONWithStatus(w, http.StatusConflict, &fieldError{
 			Field: "name",
 			Code:  "name_taken",
 		})
@@ -123,7 +123,7 @@ func (h *CategoryHandler) updateCategory(w http.ResponseWriter, r *http.Request)
 		log.Printf("update category request: %v", err)
 		writeCategoryError(w, http.StatusInternalServerError, "failed to update category")
 	default:
-		writeCategoryJSON(w, http.StatusOK, category)
+		writeJSONWithStatus(w, http.StatusOK, category)
 	}
 }
 
@@ -167,14 +167,6 @@ func decodeCategory(w http.ResponseWriter, r *http.Request) (categoryRequest, bo
 	return req, true
 }
 
-func writeCategoryJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(v); err != nil {
-		log.Printf("encode response: %v", err)
-	}
-}
-
 func writeCategoryError(w http.ResponseWriter, status int, message string) {
-	writeCategoryJSON(w, status, map[string]string{"error": message})
+	writeJSONWithStatus(w, status, map[string]string{"error": message})
 }
