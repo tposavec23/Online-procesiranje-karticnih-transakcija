@@ -1,4 +1,4 @@
-package hr.foi.air.sevenpay.ui.catalogue.category
+package hr.foi.air.sevenpay.ui.admin.categories
 
 import hr.foi.air.sevenpay.core.model.Category
 

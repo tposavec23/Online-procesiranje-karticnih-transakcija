@@ -1,4 +1,4 @@
-package hr.foi.air.sevenpay.ui.catalogue.category
+package hr.foi.air.sevenpay.ui.admin.categories
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

@@ -23,7 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hr.foi.air.sevenpay.core.model.Category
-import hr.foi.air.sevenpay.ui.catalogue.category.CategoryUiState
+import hr.foi.air.sevenpay.ui.admin.categories.CategoryUiState
 import hr.foi.air.sevenpay.ui.theme.Border
 import hr.foi.air.sevenpay.ui.theme.CreamBackground
 import hr.foi.air.sevenpay.ui.theme.LightRose
