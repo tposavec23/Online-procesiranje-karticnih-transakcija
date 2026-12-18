@@ -189,7 +189,10 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                         )
                     } else {
                         val catalogueViewModel: CatalogueViewModel =
-                            viewModel(factory = CatalogueViewModel.Factory)
+                            viewModel(
+                                key = "merchant-catalogue-${user.id}",
+                                factory = CatalogueViewModel.Factory
+                            )
 
                         val state by catalogueViewModel.state.collectAsStateWithLifecycle()
 
@@ -271,6 +274,10 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
         mutableStateOf<Int?>(null)
     }
 
+    var selectedArticleId by rememberSaveable {
+        mutableStateOf<Int?>(null)
+    }
+
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -284,6 +291,7 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                 selectedTab = selectedTab,
                 onTabSelected = {
                     selectedTab = it
+                    selectedArticleId = null
                 }
             )
         }
@@ -392,7 +400,48 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                     onLogoutClick = onLogout
                 )
 
-                AdminTab.ARTICLES -> Text(selectedTab.title)
+                AdminTab.ARTICLES -> {
+                    val articleId = selectedArticleId
+
+                    if (articleId != null) {
+                        BackHandler {
+                            selectedArticleId = null
+                        }
+
+                        ArticleDetailRoute(
+                            articleId = articleId,
+                            onBack = {
+                                selectedArticleId = null
+                            },
+                            showAddToCart = false
+                        )
+                    } else {
+                        val catalogueViewModel: CatalogueViewModel =
+                            viewModel(
+                                key = "admin-catalogue-${user.id}",
+                                factory = CatalogueViewModel.Factory
+                            )
+
+                        val state by catalogueViewModel.state.collectAsStateWithLifecycle()
+
+                        CatalogueScreen(
+                            state = state,
+                            onArticleClick = { article ->
+                                selectedArticleId = article.id
+                            },
+                            onRetry = {
+                                catalogueViewModel.loadArticles()
+                            },
+                            onLoadMore = {
+                                catalogueViewModel.loadMore()
+                            },
+                            initialQuery = catalogueViewModel.currentQuery,
+                            onQueryChange = catalogueViewModel::onQueryChange,
+                            onClearQuery = catalogueViewModel::clearQuery,
+                            showAddToCart = false
+                        )
+                    }
+                }
 
                 AdminTab.CATEGORIES -> {
                     val categoryViewModel: CategoryViewModel = viewModel(
