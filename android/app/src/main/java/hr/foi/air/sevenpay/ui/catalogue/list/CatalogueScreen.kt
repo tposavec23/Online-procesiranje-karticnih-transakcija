@@ -67,7 +67,8 @@ fun CatalogueScreen(
     onAddToCart: (Article) -> Unit = {},
     initialQuery: String = "",
     onQueryChange: (String) -> Unit = {},
-    onClearQuery: () -> Unit = {}
+    onClearQuery: () -> Unit = {},
+    showAddToCart: Boolean = true
 ) {
     // The text is kept here so typing stays smooth. The view model only gets the search term.
     var queryText by rememberSaveable { mutableStateOf(initialQuery) }
@@ -153,7 +154,8 @@ fun CatalogueScreen(
                                 focusManager.clearFocus()
                                 onArticleClick(article)
                             },
-                            onAddToCart = { onAddToCart(article) }
+                            onAddToCart = { onAddToCart(article) },
+                            showAddToCart = showAddToCart
                         )
                     }
                     if (state.hasMore) {
@@ -340,5 +342,19 @@ private fun CatalogueScreenEmptyPreview() {
 private fun CatalogueScreenErrorPreview() {
     SevenPayTheme {
         CatalogueScreen(CatalogueUiState.Error("Dohvat artikala nije uspio."), {}, {}, {})
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CatalogueScreenAdminPreview() {
+    SevenPayTheme {
+        CatalogueScreen(
+            state = CatalogueUiState.Success(sampleArticles, hasMore = true),
+            onArticleClick = {},
+            onRetry = {},
+            onLoadMore = {},
+            showAddToCart = false
+        )
     }
 }
