@@ -55,13 +55,10 @@ func NewService(repo Repository, authorizer Authorizer, logger *slog.Logger) *Se
 	return &Service{repo: repo, authorizer: authorizer, logger: logger}
 }
 
-// Charge stores the charge as a pending transaction, asks the bank to authorize it and sets it to approved, or to
-// declined when the bank declines or cannot be reached; a declined charge is not an error. If a transaction with the
-// same idempotency key is already stored, it is returned and the bank is not asked again; created reports whether
-// the transaction was stored now.
-//
-// Errors: a *ValidationError for invalid items; ErrBankInvalidRequest, after which the transaction stays pending; any
-// other error comes from the repository.
+// Charge stores the charge as a pending transaction with reserved items,
+// asks the bank to authorize it and saves the bank's decision.
+// If a transaction with the same idempotency key is already stored,
+// it is returned without reserving stock or charging the card again.
 func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction, created bool, err error) {
 	total, err := totalAmount(req.Items)
 	if err != nil {
@@ -77,6 +74,7 @@ func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction
 		Amount:         total,
 		Bank:           Bank1,
 		CardLast4:      req.Card.Last4(),
+		Items:          req.Items,
 	})
 	if err != nil {
 		return Transaction{}, false, fmt.Errorf("store transaction: %w", err)
@@ -85,29 +83,41 @@ func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction
 		return tx, false, nil
 	}
 
-	// Once stored, the charge is finished even if the merchant's request is cancelled: the bank may approve it anyway.
+	// Once stored, the charge is finished even if the merchant's request is cancelled.
 	bankCtx, cancelBank := context.WithTimeout(context.WithoutCancel(ctx), bankTimeout)
 	defer cancelBank()
 
-	err = s.authorizer.Authorize(bankCtx, Authorization{Card: req.Card, Amount: total, Items: req.Items})
+	err = s.authorizer.Authorize(bankCtx, Authorization{
+		Card:   req.Card,
+		Amount: total,
+		Items:  req.Items,
+	})
 
 	resultCtx, cancelResult := context.WithTimeout(context.WithoutCancel(ctx), resultTimeout)
 	defer cancelResult()
 
-	// Known limitation, out of this project's scope: if saving fails after the bank has approved, the card is charged
-	// but the transaction stays pending.
+	// Known limitation: if saving fails after the bank has approved,
+	// the card is charged but the transaction stays pending.
 	switch {
 	case err == nil:
 		tx, err = s.repo.Approve(resultCtx, tx.ID)
+
 	case errors.Is(err, ErrBankDeclined):
 		tx, err = s.repo.Decline(resultCtx, tx.ID, DeclineReasonIssuerDeclined)
+
 	case errors.Is(err, ErrBankInvalidRequest):
 		return Transaction{}, false, fmt.Errorf("authorize transaction %s: %w", tx.ID, err)
+
 	default:
-		s.logger.Error("bank unavailable, transaction declined", "transaction_id", tx.ID, "amount", int64(tx.Amount),
-			"card_last4", tx.CardLast4, "error", err)
+		s.logger.Error("bank unavailable, transaction declined",
+			"transaction_id", tx.ID,
+			"amount", int64(tx.Amount),
+			"card_last4", tx.CardLast4,
+			"error", err)
+
 		tx, err = s.repo.Decline(resultCtx, tx.ID, DeclineReasonBankUnavailable)
 	}
+
 	if err != nil {
 		return Transaction{}, false, fmt.Errorf("save bank decision: %w", err)
 	}
