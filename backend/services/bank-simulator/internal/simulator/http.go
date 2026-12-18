@@ -5,19 +5,28 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"sevenpay/backend/libs/h2h"
 )
 
 const maxBodyBytes = 8 * 1024
 
+// httpSale is a sale sent to Bank 2 over its HTTP API.
+type httpSale struct {
+	PAN    string `json:"pan"`
+	Expiry string `json:"expiry"` // YYMM
+	Amount int64  `json:"amount"` // in cents
+}
+
 // httpSaleResponse is Bank 2's decision on a sale.
 type httpSaleResponse struct {
 	Result   string `json:"result"`             // approved or declined
-	Reason   string `json:"reason,omitempty"`   // only for a declined sale
+	Reason   string `json:"reason,omitempty"`   // response code (DE39), only for a declined sale
 	AuthCode string `json:"authCode,omitempty"` // only for an approved sale
 }
 
-// NewHTTPHandler returns the HTTP API of Bank 2. It answers every sale with a decision (see declineReason), or with
-// 400 when the request is not a valid sale.
+// NewHTTPHandler returns the HTTP API of Bank 2. It answers every sale with a decision by the same rules as Bank 1
+// (see authorize), or with 400 when the request is not a valid sale.
 func NewHTTPHandler(logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("POST /api/sales", handleHTTPSale(logger))
@@ -35,9 +44,10 @@ func handleHTTPSale(logger *slog.Logger) http.Handler {
 			return
 		}
 
-		if reason := declineReason(sale, time.Now()); reason != "" {
-			logger.Info("http sale declined", "amount", sale.Amount, "reason", reason)
-			writeJSON(w, logger, http.StatusOK, httpSaleResponse{Result: "declined", Reason: reason})
+		code := authorize(sale.PAN, sale.Expiry, sale.Amount, time.Now())
+		if code != h2h.CodeApproved {
+			logger.Info("http sale declined", "amount", sale.Amount, "response_code", code)
+			writeJSON(w, logger, http.StatusOK, httpSaleResponse{Result: "declined", Reason: code})
 			return
 		}
 

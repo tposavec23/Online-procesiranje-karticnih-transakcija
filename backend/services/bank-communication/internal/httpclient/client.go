@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sevenpay/backend/libs/h2h"
 
 	"sevenpay/backend/services/bank-communication/internal/bank"
 )
@@ -80,7 +81,7 @@ func readResponse(resp *http.Response) (bank.Response, error) {
 
 	switch body.Result {
 	case "approved":
-		return bank.Response{IsApproved: true, ResponseCode: body.Result, AuthCode: body.AuthCode}, nil
+		return bank.Response{IsApproved: true, ResponseCode: h2h.CodeApproved, AuthCode: body.AuthCode}, nil
 	case "declined":
 		return bank.Response{ResponseCode: body.Reason}, nil
 	default:

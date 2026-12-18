@@ -16,7 +16,7 @@ Every variable is required; the service does not start if one is missing or has 
 
 ## Running locally
 
-Start Bank simulator 1 and bank-communication as described in `backend/services/bank-communication/README.md`, and the account service with the same `JWT_SECRET`. Then from this folder:
+Start Bank 1 and Bank 2 (each a bank simulator and a bank-communication instance) as described in `backend/services/bank-communication/README.md`, and the account service with the same `JWT_SECRET`. Then from this folder:
 
 ```
 PORT=8083 DATABASE_URL=postgres://sevenpay_admin:<password>@localhost:5433/sevenpay \
