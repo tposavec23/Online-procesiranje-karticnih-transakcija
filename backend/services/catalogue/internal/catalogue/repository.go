@@ -19,7 +19,17 @@ const articleQuery = `
 	       COALESCE(a.description, ''),
 	       c.name,
 	       (a.price * 100)::bigint,
-	       a.available_quantity
+	       GREATEST(
+	           a.available_quantity - COALESCE((
+	               SELECT SUM(ti.quantity)
+	               FROM transaction.transaction_item ti
+	               JOIN transaction.transactions t
+	                   ON t.id = ti.transaction_id
+	               WHERE ti.article_id = a.article_id
+	                 AND t.status = 'pending'
+	           ), 0),
+	           0
+	       ) AS available_quantity
 	FROM catalogue.article a
 	JOIN catalogue.category c ON c.category_id = a.category_id`
 
