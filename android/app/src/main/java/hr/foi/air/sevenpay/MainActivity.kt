@@ -22,9 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import hr.foi.air.sevenpay.core.model.Article
 import hr.foi.air.sevenpay.core.model.Role
 import hr.foi.air.sevenpay.core.model.User
@@ -33,6 +30,7 @@ import hr.foi.air.sevenpay.navigation.AdminTab
 import hr.foi.air.sevenpay.navigation.BottomNavigationBar
 import hr.foi.air.sevenpay.navigation.MerchantTab
 import hr.foi.air.sevenpay.ui.account.AccountScreen
+import hr.foi.air.sevenpay.ui.admin.categories.CategoryViewModel
 import hr.foi.air.sevenpay.ui.admin.users.CreateUserScreen
 import hr.foi.air.sevenpay.ui.admin.users.CreateUserViewModel
 import hr.foi.air.sevenpay.ui.admin.users.EditUserScreen
@@ -41,7 +39,6 @@ import hr.foi.air.sevenpay.ui.admin.users.UserListScreen
 import hr.foi.air.sevenpay.ui.admin.users.UserListViewModel
 import hr.foi.air.sevenpay.ui.catalogue.cart.CartScreen
 import hr.foi.air.sevenpay.ui.catalogue.cart.CartViewModel
-import hr.foi.air.sevenpay.ui.admin.categories.CategoryViewModel
 import hr.foi.air.sevenpay.ui.catalogue.detail.ArticleDetailRoute
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueScreen
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueViewModel
@@ -400,16 +397,7 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                 AdminTab.CATEGORIES -> {
                     val categoryViewModel: CategoryViewModel = viewModel(
                         key = "categories-${user.id}",
-                        factory = viewModelFactory {
-                            initializer {
-                                val application =
-                                    this[APPLICATION_KEY] as SevenPayApplication
-
-                                CategoryViewModel(
-                                    application.container.categoryRepository
-                                )
-                            }
-                        }
+                        factory = CategoryViewModel.Factory
                     )
 
                     val uiState by categoryViewModel.uiState

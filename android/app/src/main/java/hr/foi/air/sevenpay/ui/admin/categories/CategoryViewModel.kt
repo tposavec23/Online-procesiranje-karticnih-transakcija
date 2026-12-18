@@ -1,7 +1,11 @@
 package hr.foi.air.sevenpay.ui.admin.categories
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import hr.foi.air.sevenpay.SevenPayApplication
 import hr.foi.air.sevenpay.core.data.CategoryRepository
 import hr.foi.air.sevenpay.core.exception.CategoryInUseException
 import hr.foi.air.sevenpay.core.exception.CategoryNameTakenException
@@ -17,6 +21,15 @@ import kotlinx.coroutines.launch
 class CategoryViewModel(
     private val repository: CategoryRepository
 ) : ViewModel() {
+
+    companion object {
+        val Factory = viewModelFactory {
+            initializer {
+                val application = this[APPLICATION_KEY] as SevenPayApplication
+                CategoryViewModel(application.container.categoryRepository)
+            }
+        }
+    }
 
     private val _uiState =
         MutableStateFlow<CategoryUiState>(CategoryUiState.Loading)
