@@ -12,10 +12,11 @@ import (
 const (
 	// storeTimeout is the deadline of storing a new transaction.
 	storeTimeout = 2 * time.Second
-	// bankTimeout is the deadline of a call to the bank-communication service, which waits up to 5 s for the bank.
+
+	// bankTimeout is the deadline of a call to the bank-communication service.
 	bankTimeout = 8 * time.Second
-	// resultTimeout is the deadline of saving the bank's decision. It is separate from bankTimeout, so a late
-	// decision is still saved.
+
+	// resultTimeout is the deadline of saving the bank's decision.
 	resultTimeout = 5 * time.Second
 )
 
@@ -26,10 +27,8 @@ type Authorization struct {
 	Items  []Item
 }
 
-// Authorizer asks a bank to authorize a payment. Authorize returns nil when the bank approves, an error wrapping
-// ErrBankDeclined when the bank declines, an error wrapping ErrBankInvalidRequest when the bank does not accept the
-// format of the request, and any other error when the bank could not be reached or did not give a valid answer in
-// time. It must be safe for concurrent use.
+// Authorizer asks a bank to authorize a payment.
+// It must be safe for concurrent use.
 type Authorizer interface {
 	Authorize(ctx context.Context, a Authorization) error
 }
@@ -42,24 +41,31 @@ type ChargeRequest struct {
 	Items          []Item
 }
 
-// Service charges cards and keeps the transactions. It is safe for concurrent use.
+// Service charges cards and keeps the transactions.
+// It is safe for concurrent use.
 type Service struct {
 	repo       Repository
 	authorizer Authorizer
 	logger     *slog.Logger
 }
 
-// NewService returns a Service that stores transactions in repo and asks authorizer to authorize them. It logs to
-// logger why a bank was unavailable.
+// NewService returns a Service that stores transactions in repo
+// and asks authorizer to authorize them.
 func NewService(repo Repository, authorizer Authorizer, logger *slog.Logger) *Service {
-	return &Service{repo: repo, authorizer: authorizer, logger: logger}
+	return &Service{
+		repo:       repo,
+		authorizer: authorizer,
+		logger:     logger,
+	}
 }
 
 // Charge stores the charge as a pending transaction with reserved items,
 // asks the bank to authorize it and saves the bank's decision.
-// If a transaction with the same idempotency key is already stored,
-// it is returned without reserving stock or charging the card again.
-func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction, created bool, err error) {
+// Repeated requests do not reserve stock or charge the card again.
+func (s *Service) Charge(
+	ctx context.Context,
+	req ChargeRequest,
+) (tx Transaction, created bool, err error) {
 	total, err := totalAmount(req.Items)
 	if err != nil {
 		return Transaction{}, false, err
@@ -76,15 +82,25 @@ func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction
 		CardLast4:      req.Card.Last4(),
 		Items:          req.Items,
 	})
+
 	if err != nil {
 		return Transaction{}, false, fmt.Errorf("store transaction: %w", err)
 	}
+
 	if !created {
+		if tx.Status == StatusDeclined &&
+			tx.DeclineReason == DeclineReasonInvalidRequest {
+			return Transaction{}, false, ErrBankInvalidRequest
+		}
+
 		return tx, false, nil
 	}
 
 	// Once stored, the charge is finished even if the merchant's request is cancelled.
-	bankCtx, cancelBank := context.WithTimeout(context.WithoutCancel(ctx), bankTimeout)
+	bankCtx, cancelBank := context.WithTimeout(
+		context.WithoutCancel(ctx),
+		bankTimeout,
+	)
 	defer cancelBank()
 
 	err = s.authorizer.Authorize(bankCtx, Authorization{
@@ -93,33 +109,63 @@ func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction
 		Items:  req.Items,
 	})
 
-	resultCtx, cancelResult := context.WithTimeout(context.WithoutCancel(ctx), resultTimeout)
+	resultCtx, cancelResult := context.WithTimeout(
+		context.WithoutCancel(ctx),
+		resultTimeout,
+	)
 	defer cancelResult()
 
-	// Known limitation: if saving fails after the bank has approved,
-	// the card is charged but the transaction stays pending.
 	switch {
 	case err == nil:
+		// Approved payment permanently deducts the reserved stock.
 		tx, err = s.repo.Approve(resultCtx, tx.ID)
 
+		if err != nil {
+			return Transaction{}, false,
+				fmt.Errorf("save approved bank decision: %v", err)
+		}
+
 	case errors.Is(err, ErrBankDeclined):
-		tx, err = s.repo.Decline(resultCtx, tx.ID, DeclineReasonIssuerDeclined)
+		// A confirmed decline releases the stock reservation.
+		tx, err = s.repo.Decline(
+			resultCtx,
+			tx.ID,
+			DeclineReasonIssuerDeclined,
+		)
 
 	case errors.Is(err, ErrBankInvalidRequest):
-		return Transaction{}, false, fmt.Errorf("authorize transaction %s: %w", tx.ID, err)
+		// The bank rejected the request format and no charge was made.
+		// Mark the transaction as declined to release its reservation.
+		_, saveErr := s.repo.Decline(
+			resultCtx,
+			tx.ID,
+			DeclineReasonInvalidRequest,
+		)
+
+		if saveErr != nil {
+			return Transaction{}, false,
+				fmt.Errorf("save invalid request decision: %w", saveErr)
+		}
+
+		return Transaction{}, false,
+			fmt.Errorf("authorize transaction %s: %w", tx.ID, err)
 
 	default:
-		s.logger.Error("bank unavailable, transaction declined",
+		// The payment outcome is unknown.
+		// Keep the transaction pending and preserve its stock reservation.
+		s.logger.Error("bank outcome unknown, transaction remains pending",
 			"transaction_id", tx.ID,
 			"amount", int64(tx.Amount),
 			"card_last4", tx.CardLast4,
-			"error", err)
+			"error", err,
+		)
 
-		tx, err = s.repo.Decline(resultCtx, tx.ID, DeclineReasonBankUnavailable)
+		return tx, true, nil
 	}
 
 	if err != nil {
-		return Transaction{}, false, fmt.Errorf("save bank decision: %w", err)
+		return Transaction{}, false,
+			fmt.Errorf("save bank decision: %w", err)
 	}
 
 	return tx, true, nil
