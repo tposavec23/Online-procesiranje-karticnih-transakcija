@@ -89,7 +89,8 @@ func (r *TransactionRepository) CreateOrGet(
 	return tx, true, nil
 }
 
-// reserveItems checks available stock and stores reservations.
+// reserveItems validates article prices, checks available stock
+// and stores reservations.
 func reserveItems(
 	ctx context.Context,
 	dbTx pgx.Tx,
@@ -104,9 +105,11 @@ func reserveItems(
 	}
 
 	quantities := make(map[string]int64)
+	prices := make(map[string]transaction.Amount)
 
 	for _, item := range items {
 		if item.Code == "" || item.Quantity < 1 ||
+			item.UnitPrice < 1 ||
 			item.Quantity > 2147483647-quantities[item.Code] {
 			return &transaction.ValidationError{
 				Field: "items",
@@ -114,7 +117,17 @@ func reserveItems(
 			}
 		}
 
+		// Repeated entries for the same article must have the same price.
+		if price, exists := prices[item.Code]; exists &&
+			price != item.UnitPrice {
+			return &transaction.ValidationError{
+				Field: "items",
+				Code:  "invalid",
+			}
+		}
+
 		quantities[item.Code] += item.Quantity
+		prices[item.Code] = item.UnitPrice
 	}
 
 	// Lock articles in a consistent order to reduce deadlocks.
@@ -129,12 +142,19 @@ func reserveItems(
 
 		var articleID int
 		var stock int64
+		var actualPrice transaction.Amount
 
 		err := dbTx.QueryRow(ctx, `
-			SELECT article_id, available_quantity
+			SELECT article_id,
+			       available_quantity,
+			       (price * 100)::bigint
 			FROM catalogue.article
 			WHERE code = $1
-			FOR UPDATE`, code).Scan(&articleID, &stock)
+			FOR UPDATE`, code).Scan(
+			&articleID,
+			&stock,
+			&actualPrice,
+		)
 
 		if errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("%w: article %s",
@@ -143,6 +163,14 @@ func reserveItems(
 
 		if err != nil {
 			return fmt.Errorf("lock article: %w", err)
+		}
+
+		// Validate the requested price against the current database price.
+		if prices[code] != actualPrice {
+			return &transaction.ValidationError{
+				Field: "items.unitPrice",
+				Code:  "invalid",
+			}
 		}
 
 		var reserved int64
@@ -274,7 +302,8 @@ func (r *TransactionRepository) Approve(
 
 		if result.RowsAffected() != 1 {
 			return transaction.Transaction{},
-				transaction.ErrInsufficientStock
+				fmt.Errorf("cannot deduct reserved stock for article %d",
+					item.articleID)
 		}
 	}
 
