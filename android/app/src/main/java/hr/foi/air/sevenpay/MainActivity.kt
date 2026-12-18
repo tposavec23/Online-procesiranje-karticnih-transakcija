@@ -109,6 +109,11 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
         factory = CartViewModel.Factory
     )
 
+    val catalogueViewModel: CatalogueViewModel = viewModel(
+        key = "merchant-catalogue-${user.id}",
+        factory = CatalogueViewModel.Factory
+    )
+
     val cartState by cartViewModel.state.collectAsStateWithLifecycle()
 
     val isConfirming by cartViewModel.isConfirming.collectAsStateWithLifecycle()
@@ -128,6 +133,7 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
         checkoutId = null
         cartViewModel.resetConfirmation()
         cartViewModel.loadCart()
+        catalogueViewModel.loadArticles()
     }
 
     val addToCart = { article: Article, quantity: Int ->
