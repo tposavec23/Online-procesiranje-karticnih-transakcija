@@ -11,3 +11,16 @@ CREATE TABLE transaction.transactions (
     created_at      timestamptz   NOT NULL DEFAULT now(),
     updated_at      timestamptz   NOT NULL DEFAULT now()
 );
+
+CREATE TABLE transaction.transaction_item (
+    transaction_id uuid NOT NULL
+        REFERENCES transaction.transactions (id),
+    article_id integer NOT NULL
+        REFERENCES catalogue.article (article_id),
+    quantity integer NOT NULL CHECK (quantity > 0),
+
+    PRIMARY KEY (transaction_id, article_id)
+);
+
+CREATE INDEX transaction_item_article_idx
+    ON transaction.transaction_item (article_id);

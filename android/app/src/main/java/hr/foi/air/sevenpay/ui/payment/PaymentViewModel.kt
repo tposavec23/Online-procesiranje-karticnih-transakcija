@@ -12,6 +12,7 @@ import hr.foi.air.sevenpay.SevenPayApplication
 import hr.foi.air.sevenpay.cardinput.CardInput
 import hr.foi.air.sevenpay.core.data.CartRepository
 import hr.foi.air.sevenpay.core.data.TransactionRepository
+import hr.foi.air.sevenpay.core.exception.InsufficientStockException
 import hr.foi.air.sevenpay.core.exception.InvalidChargeException
 import hr.foi.air.sevenpay.core.model.Card
 import hr.foi.air.sevenpay.core.model.Cart
@@ -48,8 +49,11 @@ class PaymentViewModel(
 
     // A saved key means the process was recreated during this payment, and its outcome may be unknown.
     private val _state = MutableStateFlow<PaymentUiState>(
-        PaymentUiState.Form(errorMessage = if (idempotencyKey != null) UNFINISHED_CHARGE else null)
+        PaymentUiState.Form(
+            errorMessage = if (idempotencyKey != null) UNFINISHED_CHARGE else null
+        )
     )
+
     val state: StateFlow<PaymentUiState> = _state.asStateFlow()
 
     // Kept in memory only, for "Pokušaj ponovno" after an unknown outcome or an unavailable bank.
@@ -61,19 +65,25 @@ class PaymentViewModel(
         send(currentOrNewKey(), card)
     }
 
-    // After an unknown outcome the key is kept, so the bank cannot charge twice. An unavailable bank is a final answer
-    // whose key is gone, so the same card is sent again with a new one.
+    // After an unknown outcome the key is kept, so the bank cannot charge twice.
+    // An unavailable bank is a final answer whose key is gone.
     fun retry() {
         val card = retryCard
         val state = _state.value
-        val isRetryable = state is PaymentUiState.Unknown || state is PaymentUiState.BankUnavailable
+
+        val isRetryable =
+            state is PaymentUiState.Unknown ||
+                    state is PaymentUiState.BankUnavailable
+
         if (card == null || !isRetryable) return
 
         send(currentOrNewKey(), card)
     }
 
     fun tryAnotherCard() {
-        if (_state.value is PaymentUiState.Declined) _state.value = PaymentUiState.Form(errorMessage = null)
+        if (_state.value is PaymentUiState.Declined) {
+            _state.value = PaymentUiState.Form(errorMessage = null)
+        }
     }
 
     fun leave() {
@@ -81,44 +91,75 @@ class PaymentViewModel(
     }
 
     private fun currentOrNewKey(): String =
-        idempotencyKey ?: UUID.randomUUID().toString().also { idempotencyKey = it }
+        idempotencyKey ?: UUID.randomUUID().toString().also {
+            idempotencyKey = it
+        }
 
     private fun send(key: String, card: Card) {
         val cardLast4 = card.number.takeLast(4)
         retryCard = card
+
         // Set before the coroutine starts, so a second tap finds Processing and sends nothing.
         _state.value = PaymentUiState.Processing(cardLast4)
 
         viewModelScope.launch {
             _state.value = try {
-                val transaction = transactionRepository.charge(key, card, items)
+                val transaction = transactionRepository.charge(
+                    key,
+                    card,
+                    items
+                )
+
                 when (transaction.status) {
                     TransactionStatus.APPROVED -> {
-                        // The key stays: if the process dies before the cart is emptied, paying again in this
-                        // payment returns this approved transaction instead of charging again.
+                        // The key stays: if the process dies before the cart is emptied,
+                        // paying again returns the approved transaction.
                         retryCard = null
-                        PaymentUiState.Approved(transaction, cartCleared = clearCart())
+
+                        PaymentUiState.Approved(
+                            transaction,
+                            cartCleared = clearCart()
+                        )
                     }
-                    TransactionStatus.DECLINED if transaction.declineReason == DeclineReason.BANK_UNAVAILABLE -> {
-                        // A final answer, so the next attempt gets a new key; the card stays for "Pokušaj ponovno".
+
+                    TransactionStatus.DECLINED
+                        if transaction.declineReason == DeclineReason.BANK_UNAVAILABLE -> {
                         idempotencyKey = null
                         PaymentUiState.BankUnavailable(transaction)
                     }
+
                     TransactionStatus.DECLINED -> {
-                        // A final answer: nothing was charged, so the next attempt gets a new key.
                         idempotencyKey = null
                         retryCard = null
                         PaymentUiState.Declined(transaction)
                     }
-                    TransactionStatus.PENDING, null -> PaymentUiState.Unknown(cardLast4)
+
+                    TransactionStatus.PENDING, null ->
+                        PaymentUiState.Unknown(cardLast4)
                 }
+
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: InvalidChargeException) {
-                // Nothing was charged, so the next attempt gets a new key.
+
+            } catch (e: InsufficientStockException) {
+                // The charge was rejected before bank authorization.
                 idempotencyKey = null
                 retryCard = null
-                PaymentUiState.Form("Naplata nije prihvaćena. Provjeri podatke kartice i košaricu.")
+
+                PaymentUiState.Form(
+                    errorMessage = "Nema dovoljno artikala na zalihi. " +
+                            "Vrati se u košaricu i prilagodi količine. " +
+                            "Naplata nije izvršena."
+                )
+
+            } catch (e: InvalidChargeException) {
+                idempotencyKey = null
+                retryCard = null
+
+                PaymentUiState.Form(
+                    "Naplata nije prihvaćena. Provjeri podatke kartice i košaricu."
+                )
+
             } catch (e: Exception) {
                 PaymentUiState.Unknown(cardLast4)
             }
@@ -137,17 +178,20 @@ class PaymentViewModel(
         }
 
     companion object {
-        fun factory(cart: Cart): ViewModelProvider.Factory = viewModelFactory {
-            initializer {
-                val container = (this[APPLICATION_KEY] as SevenPayApplication).container
-                PaymentViewModel(
-                    cardInputs = container.cardInputs,
-                    cart = cart,
-                    transactionRepository = container.transactionRepository,
-                    cartRepository = container.cartRepository,
-                    savedStateHandle = createSavedStateHandle()
-                )
+        fun factory(cart: Cart): ViewModelProvider.Factory =
+            viewModelFactory {
+                initializer {
+                    val container =
+                        (this[APPLICATION_KEY] as SevenPayApplication).container
+
+                    PaymentViewModel(
+                        cardInputs = container.cardInputs,
+                        cart = cart,
+                        transactionRepository = container.transactionRepository,
+                        cartRepository = container.cartRepository,
+                        savedStateHandle = createSavedStateHandle()
+                    )
+                }
             }
-        }
     }
 }

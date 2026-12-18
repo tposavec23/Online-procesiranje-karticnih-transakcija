@@ -69,7 +69,8 @@ fun ArticleDetailScreen(
     article: Article,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onAddToCart: (quantity: Int) -> Unit = {}
+    onAddToCart: (quantity: Int) -> Unit = {},
+    showAddToCart: Boolean = true
 ) {
     var quantity by rememberSaveable(article.id) { mutableIntStateOf(1) }
 
@@ -158,12 +159,14 @@ fun ArticleDetailScreen(
             Spacer(Modifier.height(16.dp))
         }
 
-        AddToCartBar(
-            article = article,
-            quantity = quantity,
-            onQuantityChange = { quantity = it },
-            onAddToCart = { onAddToCart(quantity) }
-        )
+        if (showAddToCart) {
+            AddToCartBar(
+                article = article,
+                quantity = quantity,
+                onQuantityChange = { quantity = it },
+                onAddToCart = { onAddToCart(quantity) }
+            )
+        }
     }
 }
 
@@ -285,5 +288,17 @@ private fun ArticleDetailScreenUnavailablePreview() {
 private fun ArticleDetailScreenLowStockPreview() {
     SevenPayTheme {
         ArticleDetailScreen(sampleArticles[3], onBack = {})
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun ArticleDetailScreenAdminPreview() {
+    SevenPayTheme {
+        ArticleDetailScreen(
+            article = sampleArticles.first(),
+            onBack = {},
+            showAddToCart = false
+        )
     }
 }

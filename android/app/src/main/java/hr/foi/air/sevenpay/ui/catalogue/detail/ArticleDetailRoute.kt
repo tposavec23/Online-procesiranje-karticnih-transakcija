@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,13 +20,19 @@ fun ArticleDetailRoute(
     articleId: Int,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onAddToCart: (article: Article, quantity: Int) -> Unit = { _, _ ->}
+    onAddToCart: (article: Article, quantity: Int) -> Unit = { _, _ -> },
+    showAddToCart: Boolean = true
 ) {
     val viewModel: ArticleDetailViewModel = viewModel(
         key = "article-$articleId",
         factory = ArticleDetailViewModel.factory(articleId)
     )
+
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(viewModel) {
+        viewModel.load()
+    }
 
     when (val current = state) {
         ArticleDetailUiState.Loading -> Box(
@@ -41,7 +48,10 @@ fun ArticleDetailRoute(
             article = current.article,
             onBack = onBack,
             modifier = modifier,
-            onAddToCart = { quantity -> onAddToCart(current.article, quantity)}
+            onAddToCart = { quantity ->
+                onAddToCart(current.article, quantity)
+            },
+            showAddToCart = showAddToCart
         )
 
         ArticleDetailUiState.NotFound -> ArticleDetailMessage(

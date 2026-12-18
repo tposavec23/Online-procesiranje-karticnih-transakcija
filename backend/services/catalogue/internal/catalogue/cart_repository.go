@@ -24,6 +24,40 @@ func NewCartRepository(db *pgxpool.Pool) *CartRepository {
 	return &CartRepository{db: db}
 }
 
+// lockAvailableStock locks the article and calculates its available
+// quantity after subtracting pending transaction reservations.
+func lockAvailableStock(ctx context.Context, tx pgx.Tx, articleID int) (int, error) {
+	var stock int
+
+	err := tx.QueryRow(ctx, `
+		SELECT available_quantity
+		FROM catalogue.article
+		WHERE article_id = $1
+		FOR UPDATE`, articleID).Scan(&stock)
+	if err != nil {
+		return 0, err
+	}
+
+	var reserved int64
+
+	err = tx.QueryRow(ctx, `
+		SELECT COALESCE(SUM(ti.quantity), 0)
+		FROM transaction.transaction_item ti
+		JOIN transaction.transactions t
+			ON t.id = ti.transaction_id
+		WHERE ti.article_id = $1
+		  AND t.status = 'pending'`, articleID).Scan(&reserved)
+	if err != nil {
+		return 0, fmt.Errorf("check reserved stock: %w", err)
+	}
+
+	if reserved >= int64(stock) {
+		return 0, nil
+	}
+
+	return stock - int(reserved), nil
+}
+
 // addItem adds an article to the user's cart and creates the cart if the user
 // has none. The article row is locked while the transaction runs, so the stock
 // cannot change between the checks and the insert.
@@ -34,12 +68,7 @@ func (r *CartRepository) addItem(ctx context.Context, userID, articleID, quantit
 	}
 	defer tx.Rollback(ctx)
 
-	var stock int
-	err = tx.QueryRow(ctx, `
-		SELECT available_quantity
-		FROM catalogue.article
-		WHERE article_id = $1
-		FOR UPDATE`, articleID).Scan(&stock)
+	stock, err := lockAvailableStock(ctx, tx, articleID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return errArticleNotFound
 	}
@@ -69,7 +98,7 @@ func (r *CartRepository) addItem(ctx context.Context, userID, articleID, quantit
 	if err != nil {
 		return fmt.Errorf("check cart quantity: %w", err)
 	}
-	if inCart+quantity > stock {
+	if inCart > stock || quantity > stock-inCart {
 		return errStockExceeded
 	}
 
@@ -164,9 +193,8 @@ func (r *CartRepository) clear(ctx context.Context, userID int) error {
 }
 
 // setQuantity sets the quantity of an article in the user's cart and refreshes
-// the cart's updated_at. Increasing the quantity above the available stock is
-// refused. The article row is locked, as in addItem, so the stock cannot change
-// between the check and the update.
+// the cart's updated_at. Increasing the quantity above the available stock,
+// including pending reservations, is refused.
 func (r *CartRepository) setQuantity(ctx context.Context, userID, articleID, quantity int) error {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
@@ -174,14 +202,9 @@ func (r *CartRepository) setQuantity(ctx context.Context, userID, articleID, qua
 	}
 	defer tx.Rollback(ctx)
 
-	var stock int
-	err = tx.QueryRow(ctx, `
-		SELECT available_quantity
-		FROM catalogue.article
-		WHERE article_id = $1
-		FOR UPDATE`, articleID).Scan(&stock)
+	stock, err := lockAvailableStock(ctx, tx, articleID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return errCartItemNotFound // an article that does not exist cannot be in a cart
+		return errCartItemNotFound
 	}
 	if err != nil {
 		return fmt.Errorf("lock article %d: %w", articleID, err)
@@ -228,15 +251,32 @@ func (r *CartRepository) setQuantity(ctx context.Context, userID, articleID, qua
 	return nil
 }
 
-// findShortages returns the articles in the user's cart whose quantity is larger than the available stock.
+// findShortages returns the articles in the user's cart whose quantity
+// exceeds the available stock after subtracting pending reservations.
 func (r *CartRepository) findShortages(ctx context.Context, userID int) ([]StockShortage, error) {
 	rows, err := r.db.Query(ctx, `
-		SELECT a.article_id, a.name, ci.quantity, a.available_quantity
+		SELECT a.article_id,
+		       a.name,
+		       ci.quantity,
+		       stock.available_quantity
 		FROM catalogue.cart c
 		JOIN catalogue.cart_item ci ON ci.cart_id = c.cart_id
 		JOIN catalogue.article a ON a.article_id = ci.article_id
+		CROSS JOIN LATERAL (
+			SELECT GREATEST(
+				a.available_quantity - COALESCE((
+					SELECT SUM(ti.quantity)
+					FROM transaction.transaction_item ti
+					JOIN transaction.transactions t
+						ON t.id = ti.transaction_id
+					WHERE ti.article_id = a.article_id
+					  AND t.status = 'pending'
+				), 0),
+				0
+			) AS available_quantity
+		) stock
 		WHERE c.user_id = $1
-		  AND ci.quantity > a.available_quantity
+		  AND ci.quantity > stock.available_quantity
 		ORDER BY ci.added_at, ci.cart_item_id`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("query stock shortages: %w", err)

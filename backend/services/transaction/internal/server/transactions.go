@@ -69,12 +69,14 @@ func handleCharge(logger *slog.Logger, transactions *transaction.Service) http.H
 			writeError(w, logger, http.StatusBadRequest, "invalid request body")
 			return
 		}
+
 		// From here on the card number exists only inside Card, which cannot be logged.
 		card, err := transaction.NewCard(body.PAN, body.Expiry)
 		if verr, ok := errors.AsType[*transaction.ValidationError](err); ok {
 			writeFieldError(w, logger, verr.Field, verr.Code)
 			return
 		}
+
 		user, _ := auth.UserFromContext(r.Context()) // RequireRole has put the merchant in the context
 		req := transaction.ChargeRequest{
 			MerchantID:     user.ID,
@@ -82,6 +84,7 @@ func handleCharge(logger *slog.Logger, transactions *transaction.Service) http.H
 			Card:           card,
 			Items:          make([]transaction.Item, 0, len(body.Items)),
 		}
+
 		for _, it := range body.Items {
 			req.Items = append(req.Items, transaction.Item{
 				Code:      it.Code,
@@ -95,17 +98,26 @@ func handleCharge(logger *slog.Logger, transactions *transaction.Service) http.H
 			writeFieldError(w, logger, verr.Field, verr.Code)
 			return
 		}
+
 		log := logger.With("merchant_id", user.ID, "idempotency_key", idempotencyKey)
+
 		switch {
+		case errors.Is(err, transaction.ErrInsufficientStock):
+			log.Warn("insufficient stock for charge", "error", err)
+			writeError(w, logger, http.StatusConflict, "insufficient stock")
+
 		case errors.Is(err, transaction.ErrBankInvalidRequest):
 			log.Warn("bank did not accept the charge request", "error", err)
 			writeError(w, logger, http.StatusBadRequest, "request not accepted by the bank")
+
 		case err != nil:
 			log.Error("charge failed", "error", err)
 			writeError(w, logger, http.StatusInternalServerError, "charge failed")
+
 		case created:
 			w.Header().Set("Location", "/api/transactions/"+tx.ID.String())
 			writeJSON(w, logger, http.StatusCreated, toResponse(tx))
+
 		default:
 			writeJSON(w, logger, http.StatusOK, toResponse(tx))
 		}
