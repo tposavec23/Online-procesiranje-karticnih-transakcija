@@ -52,24 +52,32 @@ type Transaction struct {
 	UpdatedAt     time.Time
 }
 
-// PendingTransaction is a new charge that is not stored yet. Repository stores it with the status pending.
+// PendingTransaction is a new charge with the items of the sale.
 type PendingTransaction struct {
 	IdempotencyKey uuid.UUID
 	MerchantID     int
 	Amount         Amount
 	Bank           Bank
 	CardLast4      string
+	Items          []Item
 }
 
 // Repository stores and updates transactions. It must be safe for concurrent use.
 type Repository interface {
-	// CreateOrGet stores a new pending transaction. If a transaction with the same idempotency key is already
-	// stored, it returns that one instead; created reports whether the transaction was stored now.
+	// CreateOrGet stores a new pending transaction and reserves its items.
+	// If a transaction with the same idempotency key is already stored,
+	// it returns that transaction without reserving the items again.
+	// It returns ErrInsufficientStock if the requested stock is unavailable.
 	CreateOrGet(ctx context.Context, t PendingTransaction) (tx Transaction, created bool, err error)
-	// Approve changes a pending transaction to approved and returns it. It fails if the transaction is not pending.
+
+	// Approve changes a pending transaction to approved and deducts
+	// the reserved quantities from stock in the same database transaction.
+	// It fails if the transaction is not pending.
 	Approve(ctx context.Context, id uuid.UUID) (Transaction, error)
-	// Decline changes a pending transaction to declined with the reason and returns it. It fails if the transaction
-	// is not pending.
+
+	// Decline changes a pending transaction to declined with the reason
+	// and releases its stock reservations.
+	// It fails if the transaction is not pending.
 	Decline(ctx context.Context, id uuid.UUID, reason DeclineReason) (Transaction, error)
 }
 
@@ -77,8 +85,12 @@ var (
 	// ErrBankInvalidRequest is returned when the bank does not accept the format of the request, so nothing was
 	// charged.
 	ErrBankInvalidRequest = errors.New("transaction: request does not fit the bank's format")
+
 	// ErrBankDeclined is returned by an Authorizer when the bank declines the payment.
 	ErrBankDeclined = errors.New("transaction: the bank declined the charge")
+
+	// ErrInsufficientStock is returned when the requested article quantities are not available.
+	ErrInsufficientStock = errors.New("transaction: insufficient stock")
 )
 
 // ValidationError is returned when a field of a charge request is invalid. Field is the name of the field and Code
