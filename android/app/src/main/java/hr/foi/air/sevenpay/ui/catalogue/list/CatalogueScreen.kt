@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,10 +20,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +61,7 @@ import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
 // The server refuses search terms longer than 100 characters.
 private const val MAX_QUERY_LENGTH = 100
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CatalogueScreen(
     state: CatalogueUiState,
@@ -70,13 +75,21 @@ fun CatalogueScreen(
     onClearQuery: () -> Unit = {},
     showAddToCart: Boolean = true
 ) {
-    // The text is kept here so typing stays smooth. The view model only gets the search term.
-    var queryText by rememberSaveable { mutableStateOf(initialQuery) }
+    var queryText by rememberSaveable {
+        mutableStateOf(initialQuery)
+    }
+
     val focusManager = LocalFocusManager.current
+    val isLoading = state is CatalogueUiState.Loading
 
     val clearQuery = {
         queryText = ""
         onClearQuery()
+    }
+
+    val refresh = {
+        focusManager.clearFocus()
+        onRetry()
     }
 
     Column(
@@ -86,7 +99,30 @@ fun CatalogueScreen(
             .padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(16.dp))
-        Text("Artikli", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Artikli",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            IconButton(
+                onClick = refresh,
+                enabled = !isLoading
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Refresh,
+                    contentDescription = "Osvježi zalihe",
+                    tint = if (isLoading) SecondaryText else Raspberry
+                )
+            }
+        }
+
         Spacer(Modifier.height(16.dp))
 
         SearchField(
@@ -101,70 +137,101 @@ fun CatalogueScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        when (state) {
-            CatalogueUiState.Loading -> CenteredContent {
-                CircularProgressIndicator(color = Raspberry)
-            }
+        PullToRefreshBox(
+            isRefreshing = isLoading,
+            onRefresh = {
+                if (!isLoading) refresh()
+            },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            when (state) {
+                CatalogueUiState.Loading -> {
+                    Box(modifier = Modifier.fillMaxSize())
+                }
 
-            CatalogueUiState.Empty -> CenteredContent {
-                Text(
-                    "Trenutno nema dostupnih artikala.",
-                    color = SecondaryText,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            is CatalogueUiState.NoResults -> NoResultsContent(
-                query = state.query,
-                onClear = clearQuery
-            )
-
-            is CatalogueUiState.Error -> CenteredContent {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CatalogueUiState.Empty -> CenteredContent {
                     Text(
-                        state.message,
-                        color = MaterialTheme.colorScheme.error,
+                        "Trenutno nema dostupnih artikala.",
+                        color = SecondaryText,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = onRetry,
-                        colors = ButtonDefaults.buttonColors(containerColor = Raspberry)
+                }
+
+                is CatalogueUiState.NoResults -> NoResultsContent(
+                    query = state.query,
+                    onClear = clearQuery
+                )
+
+                is CatalogueUiState.Error -> CenteredContent {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("Pokušaj ponovno")
+                        Text(
+                            state.message,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+
+                        Button(
+                            onClick = onRetry,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Raspberry
+                            )
+                        ) {
+                            Text("Pokušaj ponovno")
+                        }
                     }
                 }
-            }
 
-            is CatalogueUiState.Success -> {
-                Text(
-                    "Prikazano artikala: ${state.articles.size}",
-                    fontSize = 14.sp,
-                    color = SecondaryText
-                )
-                Spacer(Modifier.height(8.dp))
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 16.dp)
-                ) {
-                    items(state.articles, key = { it.id }) { article ->
-                        ArticleCard(
-                            article = article,
-                            onClick = {
-                                focusManager.clearFocus()
-                                onArticleClick(article)
-                            },
-                            onAddToCart = { onAddToCart(article) },
-                            showAddToCart = showAddToCart
+                is CatalogueUiState.Success -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Text(
+                            "Prikazano artikala: ${state.articles.size}",
+                            fontSize = 14.sp,
+                            color = SecondaryText
                         )
-                    }
-                    if (state.hasMore) {
-                        item {
-                            LoadMoreFooter(
-                                isLoading = state.isLoadingMore,
-                                failed = state.loadMoreFailed,
-                                onClick = onLoadMore
-                            )
+
+                        Spacer(Modifier.height(8.dp))
+
+                        LazyColumn(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(bottom = 16.dp)
+                        ) {
+                            items(
+                                state.articles,
+                                key = { it.id }
+                            ) { article ->
+                                ArticleCard(
+                                    article = article,
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        onArticleClick(article)
+                                    },
+                                    onAddToCart = {
+                                        onAddToCart(article)
+                                    },
+                                    showAddToCart = showAddToCart
+                                )
+                            }
+
+                            if (state.hasMore) {
+                                item {
+                                    LoadMoreFooter(
+                                        isLoading = state.isLoadingMore,
+                                        failed = state.loadMoreFailed,
+                                        onClick = onLoadMore
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -185,21 +252,36 @@ private fun SearchField(
         value = text,
         onValueChange = onTextChange,
         modifier = Modifier.fillMaxWidth(),
-        placeholder = { Text("Pretraži po nazivu ili šifri", color = SecondaryText) },
+        placeholder = {
+            Text(
+                "Pretraži po nazivu ili šifri",
+                color = SecondaryText
+            )
+        },
         leadingIcon = {
-            Icon(Icons.Outlined.Search, contentDescription = null, tint = SecondaryText)
+            Icon(
+                Icons.Outlined.Search,
+                contentDescription = null,
+                tint = SecondaryText
+            )
         },
         trailingIcon = {
             if (text.isNotEmpty()) {
                 IconButton(onClick = onClear) {
-                    Icon(Icons.Filled.Close, contentDescription = "Obriši pretragu")
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = "Obriši pretragu"
+                    )
                 }
             }
         },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        // The search runs while typing, so the keyboard action only closes the keyboard.
-        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+        keyboardOptions = KeyboardOptions(
+            imeAction = ImeAction.Search
+        ),
+        keyboardActions = KeyboardActions(
+            onSearch = { focusManager.clearFocus() }
+        ),
         shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = Color.White,
@@ -216,11 +298,16 @@ private fun NoResultsContent(
     onClear: () -> Unit
 ) {
     CenteredContent {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Box(
                 modifier = Modifier
                     .size(56.dp)
-                    .background(LightRose, RoundedCornerShape(16.dp)),
+                    .background(
+                        LightRose,
+                        RoundedCornerShape(16.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -229,24 +316,39 @@ private fun NoResultsContent(
                     tint = Raspberry
                 )
             }
+
             Spacer(Modifier.height(16.dp))
-            Text("Nema rezultata", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+
+            Text(
+                "Nema rezultata",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+
             Spacer(Modifier.height(8.dp))
+
             Text(
                 text = "Nijedan artikl ne odgovara upitu „$query”. Provjeri naziv ili šifru.",
                 fontSize = 14.sp,
                 color = SecondaryText,
                 textAlign = TextAlign.Center
             )
+
             Spacer(Modifier.height(20.dp))
+
             OutlinedButton(
                 onClick = onClear,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.dp, Raspberry),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Raspberry)
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = Raspberry
+                )
             ) {
-                Text("Očisti pretragu", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Očisti pretragu",
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }
@@ -268,14 +370,18 @@ private fun LoadMoreFooter(
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center
             )
+
             Spacer(Modifier.height(8.dp))
         }
+
         if (isLoading) {
             CircularProgressIndicator(color = Raspberry)
         } else {
             Button(
                 onClick = onClick,
-                colors = ButtonDefaults.buttonColors(containerColor = Raspberry)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Raspberry
+                )
             ) {
                 Text("Prikaži više")
             }
@@ -284,20 +390,32 @@ private fun LoadMoreFooter(
 }
 
 @Composable
-private fun CenteredContent(content: @Composable () -> Unit) {
+private fun CenteredContent(
+    content: @Composable () -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
             .padding(24.dp),
         contentAlignment = Alignment.Center
-    ) { content() }
+    ) {
+        content()
+    }
 }
 
 @Preview(showBackground = true, heightDp = 800)
 @Composable
 private fun CatalogueScreenPreview() {
     SevenPayTheme {
-        CatalogueScreen(CatalogueUiState.Success(sampleArticles, hasMore = true), {}, {}, {})
+        CatalogueScreen(
+            CatalogueUiState.Success(
+                sampleArticles,
+                hasMore = true
+            ),
+            {},
+            {},
+            {}
+        )
     }
 }
 
@@ -333,7 +451,12 @@ private fun CatalogueScreenNoResultsPreview() {
 @Composable
 private fun CatalogueScreenEmptyPreview() {
     SevenPayTheme {
-        CatalogueScreen(CatalogueUiState.Empty, {}, {}, {})
+        CatalogueScreen(
+            CatalogueUiState.Empty,
+            {},
+            {},
+            {}
+        )
     }
 }
 
@@ -341,7 +464,12 @@ private fun CatalogueScreenEmptyPreview() {
 @Composable
 private fun CatalogueScreenErrorPreview() {
     SevenPayTheme {
-        CatalogueScreen(CatalogueUiState.Error("Dohvat artikala nije uspio."), {}, {}, {})
+        CatalogueScreen(
+            CatalogueUiState.Error("Dohvat artikala nije uspio."),
+            {},
+            {},
+            {}
+        )
     }
 }
 
@@ -350,7 +478,10 @@ private fun CatalogueScreenErrorPreview() {
 private fun CatalogueScreenAdminPreview() {
     SevenPayTheme {
         CatalogueScreen(
-            state = CatalogueUiState.Success(sampleArticles, hasMore = true),
+            state = CatalogueUiState.Success(
+                sampleArticles,
+                hasMore = true
+            ),
             onArticleClick = {},
             onRetry = {},
             onLoadMore = {},
