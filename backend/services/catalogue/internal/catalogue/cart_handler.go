@@ -52,7 +52,7 @@ func (h *CartHandler) getCart(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to fetch cart", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, cart)
+	writeJSONWithStatus(w, http.StatusOK, cart)
 }
 
 func (h *CartHandler) addItem(w http.ResponseWriter, r *http.Request) {
@@ -85,7 +85,7 @@ func (h *CartHandler) addItem(w http.ResponseWriter, r *http.Request) {
 		log.Printf("add item to cart: %v", err)
 		http.Error(w, "failed to add item to cart", http.StatusInternalServerError)
 	default:
-		writeJSON(w, cart)
+		writeJSONWithStatus(w, http.StatusOK, cart)
 	}
 }
 
@@ -112,7 +112,7 @@ func (h *CartHandler) removeItem(w http.ResponseWriter, r *http.Request) {
 		log.Printf("remove item from cart: %v", err)
 		http.Error(w, "failed to remove item from cart", http.StatusInternalServerError)
 	default:
-		writeJSON(w, cart)
+		writeJSONWithStatus(w, http.StatusOK, cart)
 	}
 }
 
@@ -129,7 +129,7 @@ func (h *CartHandler) clearCart(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to clear cart", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, cart)
+	writeJSONWithStatus(w, http.StatusOK, cart)
 }
 
 type updateItemRequest struct {
@@ -167,7 +167,7 @@ func (h *CartHandler) updateItem(w http.ResponseWriter, r *http.Request) {
 		log.Printf("update cart item request: %v", err)
 		http.Error(w, "failed to update cart item", http.StatusInternalServerError)
 	default:
-		writeJSON(w, cart)
+		writeJSONWithStatus(w, http.StatusOK, cart)
 	}
 }
 
@@ -189,7 +189,7 @@ func (h *CartHandler) confirmCart(w http.ResponseWriter, r *http.Request) {
 		log.Printf("confirm cart request: %v", err)
 		http.Error(w, "failed to confirm cart", http.StatusInternalServerError)
 	default:
-		writeJSON(w, cart)
+		writeJSONWithStatus(w, http.StatusOK, cart)
 	}
 }
 

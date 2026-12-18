@@ -30,6 +30,7 @@ import hr.foi.air.sevenpay.navigation.AdminTab
 import hr.foi.air.sevenpay.navigation.BottomNavigationBar
 import hr.foi.air.sevenpay.navigation.MerchantTab
 import hr.foi.air.sevenpay.ui.account.AccountScreen
+import hr.foi.air.sevenpay.ui.admin.categories.CategoryViewModel
 import hr.foi.air.sevenpay.ui.admin.users.CreateUserScreen
 import hr.foi.air.sevenpay.ui.admin.users.CreateUserViewModel
 import hr.foi.air.sevenpay.ui.admin.users.EditUserScreen
@@ -41,6 +42,7 @@ import hr.foi.air.sevenpay.ui.catalogue.cart.CartViewModel
 import hr.foi.air.sevenpay.ui.catalogue.detail.ArticleDetailRoute
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueScreen
 import hr.foi.air.sevenpay.ui.catalogue.list.CatalogueViewModel
+import hr.foi.air.sevenpay.ui.categories.CategoryScreen
 import hr.foi.air.sevenpay.ui.login.LoginScreen
 import hr.foi.air.sevenpay.ui.login.LoginViewModel
 import hr.foi.air.sevenpay.ui.payment.PaymentRoute
@@ -208,7 +210,6 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             initialQuery = catalogueViewModel.currentQuery,
                             onQueryChange = catalogueViewModel::onQueryChange,
                             onClearQuery = catalogueViewModel::clearQuery
-
                         )
                     }
                 }
@@ -391,8 +392,55 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                     onLogoutClick = onLogout
                 )
 
-                AdminTab.ARTICLES,
-                AdminTab.CATEGORIES -> Text(selectedTab.title)
+                AdminTab.ARTICLES -> Text(selectedTab.title)
+
+                AdminTab.CATEGORIES -> {
+                    val categoryViewModel: CategoryViewModel = viewModel(
+                        key = "categories-${user.id}",
+                        factory = CategoryViewModel.Factory
+                    )
+
+                    val uiState by categoryViewModel.uiState
+                        .collectAsStateWithLifecycle()
+
+                    val isCreating by categoryViewModel.isCreating
+                        .collectAsStateWithLifecycle()
+
+                    val isUpdating by categoryViewModel.isUpdating
+                        .collectAsStateWithLifecycle()
+
+                    val updateError by categoryViewModel.updateError
+                        .collectAsStateWithLifecycle()
+
+                    val isDeleting by categoryViewModel.isDeleting
+                        .collectAsStateWithLifecycle()
+
+                    val deleteError by categoryViewModel.deleteError
+                        .collectAsStateWithLifecycle()
+
+                    LaunchedEffect(categoryViewModel) {
+                        categoryViewModel.messages.collect { message ->
+                            withTimeoutOrNull(2000L) {
+                                snackbarHostState.showSnackbar(message)
+                            }
+                        }
+                    }
+
+                    CategoryScreen(
+                        state = uiState,
+                        onRetry = categoryViewModel::loadCategories,
+                        onAddCategory = categoryViewModel::createCategory,
+                        isCreating = isCreating,
+                        onEditCategory = categoryViewModel::updateCategory,
+                        isUpdating = isUpdating,
+                        updateError = updateError,
+                        onClearUpdateError = categoryViewModel::clearUpdateError,
+                        onDeleteCategory = categoryViewModel::deleteCategory,
+                        isDeleting = isDeleting,
+                        deleteError = deleteError,
+                        onClearDeleteError = categoryViewModel::clearDeleteError
+                    )
+                }
             }
         }
     }

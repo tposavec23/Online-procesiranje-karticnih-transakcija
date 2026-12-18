@@ -5,6 +5,9 @@ CREATE TABLE catalogue.category (
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- A category name is unique regardless of the case: "Torte" and "torte" are the same name.
+CREATE UNIQUE INDEX category_name_unique ON catalogue.category (lower(name));
+
 CREATE TABLE catalogue.article (
     article_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     category_id integer NOT NULL REFERENCES catalogue.category (category_id),
