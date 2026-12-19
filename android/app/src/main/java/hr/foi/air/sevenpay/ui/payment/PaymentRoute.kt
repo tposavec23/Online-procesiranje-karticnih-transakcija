@@ -76,6 +76,13 @@ fun PaymentRoute(
             modifier = modifier
         )
 
+        is PaymentUiState.UnknownBank -> PaymentUnknownBank(
+            transaction = current.transaction,
+            onTryAnotherCard = viewModel::tryAnotherCard,
+            onBack = leave,
+            modifier = modifier
+        )
+
         is PaymentUiState.Unknown -> PaymentUnknown(
             total = viewModel.total,
             cardLast4 = current.cardLast4,
