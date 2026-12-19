@@ -32,5 +32,9 @@ enum class DeclineReason {
     ISSUER_DECLINED,
 
     @SerializedName("bank_unavailable")
-    BANK_UNAVAILABLE
+    BANK_UNAVAILABLE,
+
+    // The card number does not belong to any supported bank, so no bank was asked.
+    @SerializedName("unknown_bank")
+    UNKNOWN_BANK
 }

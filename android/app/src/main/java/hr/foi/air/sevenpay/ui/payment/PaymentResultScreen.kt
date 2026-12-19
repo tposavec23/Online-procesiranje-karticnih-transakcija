@@ -138,6 +138,31 @@ fun PaymentBankUnavailable(
 }
 
 @Composable
+fun PaymentUnknownBank(
+    transaction: Transaction,
+    onTryAnotherCard: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    PaymentOutcome(
+        badge = { OutcomeIcon(Icons.Rounded.Close, tint = DeactivatedRed, background = LightRose) },
+        title = "Kartica nije prepoznata",
+        message = "Kartica ne pripada nijednoj podržanoj banci.\nKupac nije platio.",
+        rows = listOf(
+            "Iznos" to formatPrice(transaction.amount),
+            "Status" to "Odbijena",
+            "Razlog" to "Nepoznata banka",
+            "Kartica" to maskedCard(transaction.cardLast4)
+        ),
+        modifier = modifier
+    ) {
+        PrimaryButton(text = "Pokušaj drugom karticom", onClick = onTryAnotherCard)
+        Spacer(Modifier.height(8.dp))
+        SecondaryButton(text = "Natrag u košaricu", onClick = onBack)
+    }
+}
+
+@Composable
 fun PaymentUnknown(
     total: Long,
     cardLast4: String,
@@ -330,6 +355,22 @@ private fun PaymentBankUnavailablePreview() {
                 declineReason = DeclineReason.BANK_UNAVAILABLE
             ),
             onRetry = {},
+            onBack = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFFF8F2, heightDp = 800)
+@Composable
+private fun PaymentUnknownBankPreview() {
+    SevenPayTheme {
+        PaymentUnknownBank(
+            transaction = sampleTransaction.copy(
+                status = TransactionStatus.DECLINED,
+                declineReason = DeclineReason.UNKNOWN_BANK,
+                cardLast4 = "0009"
+            ),
+            onTryAnotherCard = {},
             onBack = {}
         )
     }
