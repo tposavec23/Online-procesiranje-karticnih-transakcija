@@ -42,10 +42,14 @@ func main() {
 	cartRepo := catalogue.NewCartRepository(db)
 	cartSvc := catalogue.NewCartService(cartRepo)
 	cartHandler := catalogue.NewCartHandler(cartSvc, tokens)
+	categoryRepo := catalogue.NewCategoryRepository(db)
+	categorySvc := catalogue.NewCategoryService(categoryRepo)
+	categoryHandler := catalogue.NewCategoryHandler(categorySvc, tokens)
 
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)
 	cartHandler.RegisterRoutes(mux)
+	categoryHandler.RegisterRoutes(mux)
 
 	log.Printf("catalogue service listening on port %s", cfg.Port)
 	log.Fatal(http.ListenAndServe(":"+cfg.Port, mux))

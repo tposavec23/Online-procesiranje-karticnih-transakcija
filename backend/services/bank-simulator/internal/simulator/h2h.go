@@ -51,7 +51,7 @@ func handleSale(logger *slog.Logger) func(*connection.Connection, *iso8583.Messa
 			return
 		}
 
-		resp := h2h.SaleResponse{Sale: sale, ResponseCode: authorize(sale, time.Now())}
+		resp := h2h.SaleResponse{Sale: sale, ResponseCode: authorize(sale.PAN, sale.Expiry, sale.Amount, time.Now())}
 		isApproved := resp.ResponseCode == h2h.CodeApproved
 		if isApproved {
 			resp.AuthCode = newAuthCode() // the specification sends it only for an approved sale

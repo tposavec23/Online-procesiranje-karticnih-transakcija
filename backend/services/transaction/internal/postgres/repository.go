@@ -13,8 +13,8 @@ import (
 	"sevenpay/backend/services/transaction/internal/transaction"
 )
 
-const columns = `id, merchant_id, (amount * 100)::bigint, status, coalesce(decline_reason, ''), bank, card_last4,
-	created_at, updated_at`
+const columns = `id, merchant_id, (amount * 100)::bigint, status, coalesce(decline_reason, ''), coalesce(bank, ''),
+	card_last4, created_at, updated_at`
 
 // TransactionRepository implements transaction.Repository. It is safe for concurrent use.
 type TransactionRepository struct {
@@ -36,7 +36,7 @@ func (r *TransactionRepository) CreateOrGet(
 ) (transaction.Transaction, bool, error) {
 	row := r.pool.QueryRow(ctx, `
 		INSERT INTO transaction.transactions (merchant_id, idempotency_key, amount, bank, card_last4)
-		VALUES ($1, $2, $3::numeric / 100, $4, $5)
+		VALUES ($1, $2, $3::numeric / 100, NULLIF($4, ''), $5)
 		ON CONFLICT (idempotency_key) DO NOTHING
 		RETURNING `+columns,
 		t.MerchantID, t.IdempotencyKey, t.Amount, t.Bank, t.CardLast4)

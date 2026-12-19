@@ -44,7 +44,10 @@ class ApiClient(
     val accountApi: AccountApi by lazy { retrofit(BuildConfig.ACCOUNT_BASE_URL).create(AccountApi::class.java) }
 
     val cartApi: CartApi by lazy { retrofit(BuildConfig.CATALOGUE_BASE_URL).create(CartApi::class.java) }
-
+    val categoryApi: CategoryApi by lazy {
+        retrofit(BuildConfig.CATALOGUE_BASE_URL)
+            .create(CategoryApi::class.java)
+    }
     val transactionApi: TransactionApi by lazy {
         retrofit(BuildConfig.TRANSACTION_BASE_URL, chargeClient).create(TransactionApi::class.java)
     }

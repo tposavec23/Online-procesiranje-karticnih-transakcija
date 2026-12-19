@@ -37,9 +37,9 @@ func TestAuthorize(t *testing.T) {
 		want bank.Response
 	}{
 		{name: "approved", body: `{"result":"approved","authCode":"ABC123"}`,
-			want: bank.Response{IsApproved: true, ResponseCode: "approved", AuthCode: "ABC123"}},
-		{name: "declined", body: `{"result":"declined","reason":"do_not_honor"}`,
-			want: bank.Response{ResponseCode: "do_not_honor"}},
+			want: bank.Response{IsApproved: true, ResponseCode: "00", AuthCode: "ABC123"}},
+		{name: "declined", body: `{"result":"declined","reason":"05"}`,
+			want: bank.Response{ResponseCode: "05"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
