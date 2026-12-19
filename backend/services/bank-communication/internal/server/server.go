@@ -13,8 +13,7 @@ import (
 // Authorizer asks a bank to authorize a payment and returns the bank's decision. It returns an error
 // wrapping bank.ErrInvalidRequest for a request the bank's format does not accept, an error wrapping
 // bank.ErrUnavailable when the bank cannot be reached or does not answer in time, and an error for any
-// other failure. h2hclient.Client implements it for Bank 1; Bank 2 will later add its own
-// implementation.
+// other failure. h2hclient.Client implements it for Bank 1 and httpclient.Client for Bank 2.
 type Authorizer interface {
 	Authorize(ctx context.Context, req bank.Request) (bank.Response, error)
 }

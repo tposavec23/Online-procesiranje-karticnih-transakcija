@@ -22,20 +22,19 @@ func TestAuthorize(t *testing.T) {
 	}{
 		{name: "expires this month", pan: "4242424242424242", expiry: "2612", amount: 1299, want: h2h.CodeApproved},
 		{name: "expired last month", pan: "4242424242424242", expiry: "2611", amount: 1299, want: h2h.CodeExpiredCard},
-		{name: "declined card", pan: declinedPAN, expiry: "2812", amount: 1299, want: h2h.CodeDoNotHonor},
+		{name: "declined card", pan: declinedPANBank1, expiry: "2812", amount: 1299, want: h2h.CodeDoNotHonor},
+		{name: "declined card of bank 2", pan: declinedPANBank2, expiry: "2812", amount: 1299, want: h2h.CodeDoNotHonor},
 		{name: "largest amount", pan: "4242424242424242", expiry: "2812", amount: approvalLimit, want: h2h.CodeApproved},
 		{name: "amount too large", pan: "4242424242424242", expiry: "2812", amount: approvalLimit + 1,
 			want: h2h.CodeInsufficientFunds},
-		{name: "expiry is checked first", pan: declinedPAN, expiry: "2611", amount: approvalLimit + 1,
+		{name: "expiry is checked first", pan: declinedPANBank1, expiry: "2611", amount: approvalLimit + 1,
 			want: h2h.CodeExpiredCard},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			sale := h2h.Sale{PAN: tc.pan, Expiry: tc.expiry, Amount: tc.amount}
-
-			assert.Equal(t, tc.want, authorize(sale, now))
+			assert.Equal(t, tc.want, authorize(tc.pan, tc.expiry, tc.amount, now))
 		})
 	}
 }

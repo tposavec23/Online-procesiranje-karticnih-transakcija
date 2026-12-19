@@ -28,13 +28,12 @@ const (
 	// DeclineReasonBankUnavailable means the bank could not be reached or did not answer in time, so the charge was
 	// not made. A bank that got the charge but answered too late may still approve it; such a charge is not reversed.
 	DeclineReasonBankUnavailable DeclineReason = "bank_unavailable"
+	// DeclineReasonUnknownBank means the card belongs to none of the banks, so no bank was asked.
+	DeclineReasonUnknownBank DeclineReason = "unknown_bank"
 )
 
 // Bank is the bank that charges the card of a transaction.
 type Bank string
-
-// Bank1 is the only bank, so every card is charged through it.
-const Bank1 Bank = "bank1"
 
 // Amount is an amount of money in euro cents, so 12.99 EUR is 1299.
 type Amount int64

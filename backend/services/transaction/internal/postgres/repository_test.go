@@ -46,7 +46,7 @@ func newPendingTransaction(t *testing.T, pool *pgxpool.Pool) transaction.Pending
 		IdempotencyKey: key,
 		MerchantID:     7,
 		Amount:         1299,
-		Bank:           transaction.Bank1,
+		Bank:           transaction.Bank("bank1"),
 		CardLast4:      "6173",
 	}
 }
@@ -62,7 +62,7 @@ func TestCreateOrGet(t *testing.T) {
 	assert.True(t, created)
 	assert.Equal(t, transaction.Amount(1299), tx.Amount, "12.99 in the database is 1299 cents")
 	assert.Equal(t, transaction.StatusPending, tx.Status)
-	assert.Equal(t, transaction.Bank1, tx.Bank)
+	assert.Equal(t, transaction.Bank("bank1"), tx.Bank)
 	assert.Equal(t, "6173", tx.CardLast4)
 	assert.Equal(t, 7, tx.MerchantID)
 

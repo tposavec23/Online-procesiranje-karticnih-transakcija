@@ -15,6 +15,7 @@ import (
 	_ "time/tzdata" // Europe/Zagreb must be available in a container without a time zone database
 
 	"sevenpay/backend/services/bank-communication/internal/h2hclient"
+	"sevenpay/backend/services/bank-communication/internal/httpclient"
 	"sevenpay/backend/services/bank-communication/internal/server"
 )
 
@@ -47,8 +48,7 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 		return fmt.Errorf("load time zone: %w", err)
 	}
 
-	// BANK_PROTOCOL selects the bank this instance talks to. Bank 2 adds a case for "http" with its
-	// own server.Authorizer.
+	// BANK_PROTOCOL selects the bank this instance talks to: h2h for Bank 1, http for Bank 2.
 	var authorizer server.Authorizer
 	switch cfg.bankProtocol {
 	case "h2h":
@@ -57,6 +57,12 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 			return fmt.Errorf("create h2h client: %w", err)
 		}
 		defer client.Close()
+		authorizer = client
+	case "http":
+		client, err := httpclient.New(cfg.bankAddr)
+		if err != nil {
+			return fmt.Errorf("create http client: %w", err)
+		}
 		authorizer = client
 	default:
 		return fmt.Errorf("unknown BANK_PROTOCOL %q", cfg.bankProtocol)
@@ -106,9 +112,9 @@ func loadConfig(getenv func(string) string) (config, error) {
 		return config{}, errors.New("BANK_PROTOCOL is not set")
 	case cfg.bankAddr == "":
 		return config{}, errors.New("BANK_ADDR is not set")
-	case cfg.tid == "":
+	case cfg.bankProtocol == "h2h" && cfg.tid == "":
 		return config{}, errors.New("BANK_TID is not set")
-	case cfg.mid == "":
+	case cfg.bankProtocol == "h2h" && cfg.mid == "":
 		return config{}, errors.New("BANK_MID is not set")
 	}
 

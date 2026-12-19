@@ -71,6 +71,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET:-}
       BANK_COMMUNICATION_1_URL: http://bank-communication:8084
+      BANK_COMMUNICATION_2_URL: http://bank-communication-2:8086
     ports:
       - "127.0.0.1:8083:8083"
     depends_on:
@@ -98,6 +99,28 @@ services:
     profiles: [all]
     environment:
       PORT: "8085"
+      BANK_PROTOCOL: h2h
+
+  bank-communication-2:
+    build:
+      context: .
+      args:
+        SERVICE: bank-communication
+    profiles: [all]
+    environment:
+      PORT: "8086"
+      BANK_PROTOCOL: http
+      BANK_ADDR: http://bank-simulator-2:8087
+
+  bank-simulator-2:
+    build:
+      context: .
+      args:
+        SERVICE: bank-simulator
+    profiles: [all]
+    environment:
+      PORT: "8087"
+      BANK_PROTOCOL: http
 
 volumes:
   postgres-data:
