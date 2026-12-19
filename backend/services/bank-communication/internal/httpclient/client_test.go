@@ -1,9 +1,11 @@
 package httpclient
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -72,6 +74,25 @@ func TestAuthorize_unavailable(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = client.Authorize(t.Context(), sale)
+
+	assert.ErrorIs(t, err, bank.ErrUnavailable)
+}
+
+func TestAuthorize_noAnswerInTime(t *testing.T) {
+	t.Parallel()
+
+	answer := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		<-answer // the bank answers only when the test ends
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(answer) })
+	client, err := New(srv.URL)
+	require.NoError(t, err)
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+
+	_, err = client.Authorize(ctx, sale)
 
 	assert.ErrorIs(t, err, bank.ErrUnavailable)
 }
