@@ -30,6 +30,11 @@ class CatalogueViewModel(
     val categoriesState: StateFlow<CatalogueCategoriesUiState> =
         _categoriesState.asStateFlow()
 
+    private val _selectedCategoryId = MutableStateFlow<Int?>(null)
+    val selectedCategoryId: StateFlow<Int?> = _selectedCategoryId.asStateFlow()
+
+    private var loadedCategoryId: Int? = null
+
     // The latest term the user asked for, and the term the shown results belong to.
     private var searchTerm = ""
     private var loadedTerm = ""
@@ -65,6 +70,13 @@ class CatalogueViewModel(
         }
     }
 
+    fun onCategorySelected(categoryId: Int?) {
+        if (_selectedCategoryId.value == categoryId) return
+
+        _selectedCategoryId.value = categoryId
+        startLoad(delayMillis = 0)
+    }
+
     fun loadArticles() {
         startLoad(delayMillis = 0)
     }
@@ -89,15 +101,16 @@ class CatalogueViewModel(
         loadMoreJob?.cancel()
         loadJob = viewModelScope.launch {
             if (delayMillis > 0) delay(delayMillis)
-            fetchFirstPage(searchTerm)
+            fetchFirstPage(searchTerm, _selectedCategoryId.value)
         }
     }
 
-    private suspend fun fetchFirstPage(term: String) {
+    private suspend fun fetchFirstPage(term: String, categoryId: Int?) {
         _state.value = CatalogueUiState.Loading
         _state.value = try {
-            val articles = catalogueRepository.getArticles(PAGE_SIZE, 0, term)
+            val articles = catalogueRepository.getArticles(PAGE_SIZE, 0, term, categoryId)
             loadedTerm = term
+            loadedCategoryId = categoryId
             when {
                 articles.isNotEmpty() -> CatalogueUiState.Success(
                     articles = articles,
@@ -120,13 +133,17 @@ class CatalogueViewModel(
     fun loadMore() {
         val current = _state.value as? CatalogueUiState.Success ?: return
         if (!current.hasMore || current.isLoadingMore) return
+        if (loadJob?.isActive == true) return
 
         val term = loadedTerm
+        val categoryId = loadedCategoryId
         _state.value = current.copy(isLoadingMore = true, loadMoreFailed = false)
 
         loadMoreJob = viewModelScope.launch {
             try {
-                val next = catalogueRepository.getArticles(PAGE_SIZE, current.articles.size, term)
+                val next = catalogueRepository.getArticles(
+                    PAGE_SIZE, current.articles.size, term, categoryId
+                )
                 _state.value = CatalogueUiState.Success(
                     articles = current.articles + next,
                     hasMore = next.size == PAGE_SIZE
