@@ -169,7 +169,11 @@ fun CatalogueScreen(
 
             CatalogueUiState.Empty -> CenteredContent {
                 Text(
-                    "Trenutno nema dostupnih artikala.",
+                    text = if (selectedCategoryId != null) {
+                        "U odabranoj kategoriji nema artikala."
+                    } else {
+                        "Trenutno nema dostupnih artikala."
+                    },
                     color = SecondaryText,
                     textAlign = TextAlign.Center
                 )
@@ -423,6 +427,27 @@ private fun CatalogueScreenCategoriesPreview() {
                 )
             ),
             selectedCategoryId = 1
+        )
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CatalogueScreenEmptyCategoryPreview() {
+    SevenPayTheme {
+        CatalogueScreen(
+            state = CatalogueUiState.Empty,
+            onArticleClick = {},
+            onRetry = {},
+            onLoadMore = {},
+            categoriesState = CatalogueCategoriesUiState.Success(
+                listOf(
+                    Category(1, "Torte", ""),
+                    Category(2, "Kolači", ""),
+                    Category(3, "Peciva", "")
+                )
+            ),
+            selectedCategoryId = 3
         )
     }
 }
