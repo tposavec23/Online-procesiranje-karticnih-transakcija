@@ -16,9 +16,16 @@ import (
 
 var discardLogger = slog.New(slog.DiscardHandler)
 
-// fakeRepository keeps transactions in memory by idempotency key.
+// fakeRepository keeps transactions in memory by idempotency key. SalesTotal returns salesTotal and remembers the
+// arguments of its last call in salesTotalArgs.
 type fakeRepository struct {
-	byKey map[uuid.UUID]transaction.Transaction
+	byKey          map[uuid.UUID]transaction.Transaction
+	salesTotal     transaction.SalesTotal
+	salesTotalArgs *salesTotalArgs
+}
+
+type salesTotalArgs struct {
+	from, to time.Time
 }
 
 func newFakeRepository() *fakeRepository {
@@ -55,6 +62,12 @@ func (r *fakeRepository) Decline(
 	reason transaction.DeclineReason,
 ) (transaction.Transaction, error) {
 	return r.saveResult(ctx, id, transaction.StatusDeclined, reason)
+}
+
+func (r *fakeRepository) SalesTotal(_ context.Context, from, to time.Time) (transaction.SalesTotal, error) {
+	r.salesTotalArgs = &salesTotalArgs{from: from, to: to}
+
+	return r.salesTotal, nil
 }
 
 func (r *fakeRepository) saveResult(
@@ -326,4 +339,45 @@ func TestCharge_bank2Unavailable(t *testing.T) {
 	assert.Equal(t, transaction.DeclineReasonBankUnavailable, tx.DeclineReason)
 	assert.Equal(t, transaction.Bank("bank2"), tx.Bank)
 	assert.Equal(t, 0, bank1Calls, "Bank 1 must not be asked instead")
+}
+
+func TestSalesTotal(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeRepository()
+	repo.salesTotal = transaction.SalesTotal{Total: 1170, ApprovedCount: 2, DeclinedCount: 2}
+	from := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC)
+
+	total, err := transaction.NewService(repo, nil, discardLogger).SalesTotal(t.Context(), from, to)
+
+	require.NoError(t, err)
+	assert.Equal(t, repo.salesTotal, total)
+	require.NotNil(t, repo.salesTotalArgs)
+	assert.Equal(t, from, repo.salesTotalArgs.from)
+	assert.Equal(t, to, repo.salesTotalArgs.to)
+}
+
+func TestSalesTotal_invalidPeriod(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 11, 5, 0, 0, 0, 0, time.UTC)
+	tests := map[string]struct{ from, to time.Time }{
+		"from after to": {from: day.AddDate(0, 0, 1), to: day},
+		"empty period":  {from: day, to: day},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			repo := newFakeRepository()
+
+			_, err := transaction.NewService(repo, nil, discardLogger).SalesTotal(t.Context(), tt.from, tt.to)
+
+			verr, ok := errors.AsType[*transaction.ValidationError](err)
+			require.True(t, ok, "want a *ValidationError, got %v", err)
+			assert.Equal(t, "to", verr.Field)
+			assert.Nil(t, repo.salesTotalArgs, "the repository must not be asked")
+		})
+	}
 }

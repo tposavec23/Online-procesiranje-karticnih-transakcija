@@ -17,6 +17,8 @@ const (
 	// resultTimeout is the deadline of saving the bank's decision. It is separate from bankTimeout, so a late
 	// decision is still saved.
 	resultTimeout = 5 * time.Second
+	// queryTimeout is the deadline of reading the sales total.
+	queryTimeout = 2 * time.Second
 )
 
 // Authorization is a payment the bank is asked to authorize.
@@ -130,4 +132,25 @@ func (s *Service) declineUnknownBank(ctx context.Context, id uuid.UUID) (tx Tran
 	}
 
 	return tx, true, nil
+}
+
+// SalesTotal sums up the transactions of all merchants created at or after from and before to: the total of the
+// approved ones and the number of approved and declined ones.
+//
+// Errors: a *ValidationError with the field "to" when to is not after from; any other error comes from the
+// repository.
+func (s *Service) SalesTotal(ctx context.Context, from, to time.Time) (SalesTotal, error) {
+	if !to.After(from) {
+		return SalesTotal{}, &ValidationError{Field: "to", Code: "invalid"}
+	}
+
+	queryCtx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+
+	total, err := s.repo.SalesTotal(queryCtx, from, to)
+	if err != nil {
+		return SalesTotal{}, fmt.Errorf("sales total: %w", err)
+	}
+
+	return total, nil
 }
