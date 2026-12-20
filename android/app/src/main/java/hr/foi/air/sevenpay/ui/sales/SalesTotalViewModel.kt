@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
-
+import java.time.DayOfWeek
 class SalesTotalViewModel(
     private val transactionRepository: TransactionRepository,
     private val zone: ZoneId = ZoneId.systemDefault()
@@ -36,12 +36,24 @@ class SalesTotalViewModel(
     }
 
     fun setFrom(date: LocalDate) {
-        _state.update { it.copy(from = date) }
+        _state.update { it.copy(from = date, period = null) }
         load()
     }
 
     fun setTo(date: LocalDate) {
-        _state.update { it.copy(to = date) }
+        _state.update { it.copy(to = date, period = null) }
+        load()
+    }
+
+    // Every quick period ends today; a week starts on Monday.
+    fun selectPeriod(period: QuickPeriod) {
+        val today = LocalDate.now(zone)
+        val from = when (period) {
+            QuickPeriod.TODAY -> today
+            QuickPeriod.THIS_WEEK -> today.with(DayOfWeek.MONDAY)
+            QuickPeriod.THIS_MONTH -> today.withDayOfMonth(1)
+        }
+        _state.update { it.copy(from = from, to = today, period = period) }
         load()
     }
 

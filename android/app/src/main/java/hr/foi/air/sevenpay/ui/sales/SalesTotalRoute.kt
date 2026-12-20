@@ -14,6 +14,7 @@ fun SalesTotalRoute(
     SalesTotalScreen(
         state = state,
         onFromChange = viewModel::setFrom,
+        onPeriodSelect = viewModel::selectPeriod,
         onToChange = viewModel::setTo,
         onRetry = viewModel::load
     )
