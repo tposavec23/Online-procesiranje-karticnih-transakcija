@@ -327,3 +327,162 @@ func TestCharge_bank2Unavailable(t *testing.T) {
 	assert.Equal(t, transaction.Bank("bank2"), tx.Bank)
 	assert.Equal(t, 0, bank1Calls, "Bank 1 must not be asked instead")
 }
+
+type stockUpdaterFunc func(ctx context.Context, transactionID string, items []transaction.Item) error
+
+func (f stockUpdaterFunc) DecreaseStock(ctx context.Context, transactionID string, items []transaction.Item) error {
+	return f(ctx, transactionID, items)
+}
+
+func TestCharge_stockUpdated(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeRepository()
+	req := exampleRequest(t)
+
+	authorizer := authorizerFunc(func(context.Context, transaction.Authorization) error {
+		return nil
+	})
+
+	calls := 0
+	var gotID string
+	var gotItems []transaction.Item
+
+	updater := stockUpdaterFunc(func(ctx context.Context, id string, items []transaction.Item) error {
+		calls++
+		gotID = id
+		gotItems = items
+
+		assert.Equal(t, transaction.StatusApproved, repo.byKey[req.IdempotencyKey].Status)
+
+		deadline, ok := ctx.Deadline()
+		assert.True(t, ok)
+		assert.WithinDuration(t, time.Now().Add(2*time.Second), deadline, time.Second)
+
+		return nil
+	})
+
+	service := transaction.NewServiceWithStockUpdater(repo, bank1Only(authorizer), discardLogger, updater)
+
+	tx, created, err := service.Charge(t.Context(), req)
+
+	require.NoError(t, err)
+	assert.True(t, created)
+	assert.Equal(t, transaction.StatusApproved, tx.Status)
+	assert.Equal(t, 1, calls)
+	assert.Equal(t, tx.ID.String(), gotID)
+	assert.Equal(t, req.Items, gotItems)
+}
+
+func TestCharge_stockNotUpdatedWhenDeclined(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeRepository()
+
+	authorizer := authorizerFunc(func(context.Context, transaction.Authorization) error {
+		return transaction.ErrBankDeclined
+	})
+
+	calls := 0
+	updater := stockUpdaterFunc(func(context.Context, string, []transaction.Item) error {
+		calls++
+		return nil
+	})
+
+	service := transaction.NewServiceWithStockUpdater(repo, bank1Only(authorizer), discardLogger, updater)
+
+	tx, created, err := service.Charge(t.Context(), exampleRequest(t))
+
+	require.NoError(t, err)
+	assert.True(t, created)
+	assert.Equal(t, transaction.StatusDeclined, tx.Status)
+	assert.Equal(t, transaction.DeclineReasonIssuerDeclined, tx.DeclineReason)
+	assert.Equal(t, 0, calls)
+}
+
+func TestCharge_stockNotUpdatedWhenBankUnavailable(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeRepository()
+
+	authorizer := authorizerFunc(func(context.Context, transaction.Authorization) error {
+		return errors.New("connection refused")
+	})
+
+	calls := 0
+	updater := stockUpdaterFunc(func(context.Context, string, []transaction.Item) error {
+		calls++
+		return nil
+	})
+
+	service := transaction.NewServiceWithStockUpdater(repo, bank1Only(authorizer), discardLogger, updater)
+
+	tx, created, err := service.Charge(t.Context(), exampleRequest(t))
+
+	require.NoError(t, err)
+	assert.True(t, created)
+	assert.Equal(t, transaction.StatusDeclined, tx.Status)
+	assert.Equal(t, transaction.DeclineReasonBankUnavailable, tx.DeclineReason)
+	assert.Equal(t, 0, calls)
+}
+
+func TestCharge_stockUpdateFailure(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeRepository()
+	req := exampleRequest(t)
+
+	authorizer := authorizerFunc(func(context.Context, transaction.Authorization) error {
+		return nil
+	})
+
+	calls := 0
+	updater := stockUpdaterFunc(func(context.Context, string, []transaction.Item) error {
+		calls++
+		return errors.New("catalogue unavailable")
+	})
+
+	service := transaction.NewServiceWithStockUpdater(repo, bank1Only(authorizer), discardLogger, updater)
+
+	tx, created, err := service.Charge(t.Context(), req)
+
+	require.NoError(t, err)
+	assert.True(t, created)
+	assert.Equal(t, transaction.StatusApproved, tx.Status)
+	assert.Equal(t, transaction.StatusApproved, repo.byKey[req.IdempotencyKey].Status)
+	assert.Equal(t, 1, calls)
+}
+
+func TestCharge_stockUpdatedOnlyOnce(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeRepository()
+
+	bankCalls := 0
+	authorizer := authorizerFunc(func(context.Context, transaction.Authorization) error {
+		bankCalls++
+		return nil
+	})
+
+	stockCalls := 0
+	updater := stockUpdaterFunc(func(context.Context, string, []transaction.Item) error {
+		stockCalls++
+		return nil
+	})
+
+	service := transaction.NewServiceWithStockUpdater(repo, bank1Only(authorizer), discardLogger, updater)
+
+	req := exampleRequest(t)
+
+	first, created, err := service.Charge(t.Context(), req)
+	require.NoError(t, err)
+	assert.True(t, created)
+
+	again, created, err := service.Charge(t.Context(), req)
+	require.NoError(t, err)
+
+	assert.False(t, created)
+	assert.Equal(t, first, again)
+	assert.Equal(t, 1, bankCalls)
+	assert.Equal(t, 1, stockCalls)
+}
