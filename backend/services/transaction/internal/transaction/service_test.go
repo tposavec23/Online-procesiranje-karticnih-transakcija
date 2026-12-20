@@ -316,6 +316,36 @@ func TestCharge_unknownBank(t *testing.T) {
 	assert.Equal(t, 0, calls, "no bank must be asked")
 }
 
+func TestCharge_bank2Unavailable(t *testing.T) {
+	t.Parallel()
+
+	bank1Calls := 0
+	bank1 := authorizerFunc(func(context.Context, transaction.Authorization) error {
+		bank1Calls++
+		return nil
+	})
+	bank2 := authorizerFunc(func(context.Context, transaction.Authorization) error {
+		return errors.New("bank-communication answered 503 Service Unavailable: bank unavailable")
+	})
+	banks := []transaction.BankRoute{
+		{Bank: "bank1", Prefixes: []string{"3", "4"}, Authorizer: bank1},
+		{Bank: "bank2", Prefixes: []string{"5"}, Authorizer: bank2},
+	}
+	card, err := transaction.NewCard("5555555555554444", "2812")
+	require.NoError(t, err)
+	req := exampleRequest(t)
+	req.Card = card
+
+	tx, created, err := transaction.NewService(newFakeRepository(), banks, discardLogger).Charge(t.Context(), req)
+
+	require.NoError(t, err, "an unavailable bank is a result, not an error")
+	assert.True(t, created)
+	assert.Equal(t, transaction.StatusDeclined, tx.Status)
+	assert.Equal(t, transaction.DeclineReasonBankUnavailable, tx.DeclineReason)
+	assert.Equal(t, transaction.Bank("bank2"), tx.Bank)
+	assert.Equal(t, 0, bank1Calls, "Bank 1 must not be asked instead")
+}
+
 func TestSalesTotal(t *testing.T) {
 	t.Parallel()
 

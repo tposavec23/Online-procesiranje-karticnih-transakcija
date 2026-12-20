@@ -73,7 +73,10 @@ class PaymentViewModel(
     }
 
     fun tryAnotherCard() {
-        if (_state.value is PaymentUiState.Declined) _state.value = PaymentUiState.Form(errorMessage = null)
+        val state = _state.value
+        if (state is PaymentUiState.Declined || state is PaymentUiState.UnknownBank) {
+            _state.value = PaymentUiState.Form(errorMessage = null)
+        }
     }
 
     fun leave() {
@@ -103,6 +106,13 @@ class PaymentViewModel(
                         // A final answer, so the next attempt gets a new key; the card stays for "Pokušaj ponovno".
                         idempotencyKey = null
                         PaymentUiState.BankUnavailable(transaction)
+                    }
+                    TransactionStatus.DECLINED if transaction.declineReason == DeclineReason.UNKNOWN_BANK -> {
+                        // A final answer: no bank was asked and nothing was charged, so the next attempt gets a new key.
+                        // The card is dropped, because sending the same card again would give the same answer.
+                        idempotencyKey = null
+                        retryCard = null
+                        PaymentUiState.UnknownBank(transaction)
                     }
                     TransactionStatus.DECLINED -> {
                         // A final answer: nothing was charged, so the next attempt gets a new key.
