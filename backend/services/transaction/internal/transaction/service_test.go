@@ -315,3 +315,45 @@ func TestCharge_unknownBank(t *testing.T) {
 	assert.Equal(t, transaction.DeclineReasonUnknownBank, tx.DeclineReason)
 	assert.Equal(t, 0, calls, "no bank must be asked")
 }
+
+func TestSalesTotal(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeRepository()
+	repo.salesTotal = transaction.SalesTotal{Total: 1170, ApprovedCount: 2, DeclinedCount: 2}
+	from := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC)
+
+	total, err := transaction.NewService(repo, nil, discardLogger).SalesTotal(t.Context(), 7, from, to)
+
+	require.NoError(t, err)
+	assert.Equal(t, repo.salesTotal, total)
+	require.NotNil(t, repo.salesTotalArgs)
+	assert.Equal(t, 7, repo.salesTotalArgs.merchantID)
+	assert.Equal(t, from, repo.salesTotalArgs.from)
+	assert.Equal(t, to, repo.salesTotalArgs.to)
+}
+
+func TestSalesTotal_invalidPeriod(t *testing.T) {
+	t.Parallel()
+
+	day := time.Date(2026, 11, 5, 0, 0, 0, 0, time.UTC)
+	tests := map[string]struct{ from, to time.Time }{
+		"from after to": {from: day.AddDate(0, 0, 1), to: day},
+		"empty period":  {from: day, to: day},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			repo := newFakeRepository()
+
+			_, err := transaction.NewService(repo, nil, discardLogger).SalesTotal(t.Context(), 7, tt.from, tt.to)
+
+			verr, ok := errors.AsType[*transaction.ValidationError](err)
+			require.True(t, ok, "want a *ValidationError, got %v", err)
+			assert.Equal(t, "to", verr.Field)
+			assert.Nil(t, repo.salesTotalArgs, "the repository must not be asked")
+		})
+	}
+}
