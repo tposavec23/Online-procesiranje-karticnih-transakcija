@@ -52,20 +52,24 @@ func (h *Handler) listArticles(w http.ResponseWriter, r *http.Request) {
 	}
 
 	categoryID, err := queryOptional(r, "categoryId", strconv.Atoi)
-	if err != nil {
+	if err != nil || (categoryID != nil && *categoryID < 1) {
 		http.Error(w, "invalid categoryId", http.StatusBadRequest)
 		return
 	}
 
 	minPrice, err := queryOptional(r, "minPrice", parseInt64)
-	if err != nil {
+	if err != nil || (minPrice != nil && *minPrice < 0) {
 		http.Error(w, "invalid minPrice", http.StatusBadRequest)
 		return
 	}
 
 	maxPrice, err := queryOptional(r, "maxPrice", parseInt64)
-	if err != nil {
+	if err != nil || (maxPrice != nil && *maxPrice < 0) {
 		http.Error(w, "invalid maxPrice", http.StatusBadRequest)
+		return
+	}
+	if minPrice != nil && maxPrice != nil && *minPrice > *maxPrice {
+		http.Error(w, "minPrice is greater than maxPrice", http.StatusBadRequest)
 		return
 	}
 
