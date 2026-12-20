@@ -17,6 +17,7 @@ import (
 
 	"sevenpay/backend/libs/auth"
 	"sevenpay/backend/services/transaction/internal/bank"
+	"sevenpay/backend/services/transaction/internal/catalogue"
 	"sevenpay/backend/services/transaction/internal/postgres"
 	"sevenpay/backend/services/transaction/internal/server"
 	"sevenpay/backend/services/transaction/internal/transaction"
@@ -28,6 +29,8 @@ type config struct {
 	jwtSecret             string
 	bankCommunication1URL string
 	bankCommunication2URL string
+	catalogueURL          string
+	internalAPISecret     string
 }
 
 func main() {
@@ -59,6 +62,14 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 	}
 	logger := slog.New(slog.NewJSONHandler(stdout, nil))
 
+	var stockUpdater transaction.StockUpdater
+	catalogueClient, err := catalogue.New(cfg.catalogueURL, cfg.internalAPISecret)
+	if err != nil {
+		logger.Error("stock updater unavailable", "error", err)
+	} else {
+		stockUpdater = catalogueClient
+	}
+
 	pool, err := pgxpool.New(ctx, cfg.databaseURL)
 	if err != nil {
 		return fmt.Errorf("connect database: %w", err)
@@ -73,14 +84,14 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 		{Bank: "bank1", Prefixes: []string{"3", "4"}, Authorizer: bank1},
 		{Bank: "bank2", Prefixes: []string{"5"}, Authorizer: bank2},
 	}
-	transactions := transaction.NewService(postgres.NewTransactionRepository(pool), banks, logger)
+	transactions := transaction.NewServiceWithStockUpdater(postgres.NewTransactionRepository(pool), banks, logger, stockUpdater)
 	srv := &http.Server{
 		Addr:              ":" + cfg.port,
 		Handler:           server.New(logger, tokens, transactions),
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      20 * time.Second, // a charge takes up to 15 s
+		WriteTimeout:      20 * time.Second, // a charge takes up to 17 s including stock update
 		IdleTimeout:       60 * time.Second,
 	}
 	listenErr := make(chan error, 1)
@@ -95,7 +106,7 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 	stop()
 	logger.Info("transaction shutting down")
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second) // a started charge takes up to 15 s
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second) // a started charge takes up to 17 s including stock update
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("shut down http server: %w", err)
@@ -111,6 +122,8 @@ func loadConfig(getenv func(string) string) (config, error) {
 		jwtSecret:             getenv("JWT_SECRET"),
 		bankCommunication1URL: getenv("BANK_COMMUNICATION_1_URL"),
 		bankCommunication2URL: getenv("BANK_COMMUNICATION_2_URL"),
+		catalogueURL:          getenv("CATALOGUE_URL"),
+		internalAPISecret:     getenv("INTERNAL_API_SECRET"),
 	}
 	switch {
 	case cfg.port == "":
