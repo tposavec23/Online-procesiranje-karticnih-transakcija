@@ -46,9 +46,9 @@ class CatalogueViewModel(
     // The screen reads this once to fill the search field when it is shown again.
     val currentQuery: String get() = searchTerm
 
-    init {
-        loadArticles()
+    fun refreshCatalogue() {
         loadCategories()
+        loadArticles()
     }
 
     fun loadCategories() {
@@ -58,6 +58,12 @@ class CatalogueViewModel(
 
             try {
                 val categories = categoryRepository.getCategories()
+                val selectedId = _selectedCategoryId.value
+
+                if (selectedId != null && categories.none { it.id == selectedId }) {
+                    onCategorySelected(null)
+                }
+
                 _categoriesState.value =
                     CatalogueCategoriesUiState.Success(categories)
             } catch (e: CancellationException) {
