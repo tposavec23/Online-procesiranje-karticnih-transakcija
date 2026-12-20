@@ -1,6 +1,7 @@
 package catalogue
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"log"
@@ -116,4 +117,18 @@ func (h *Handler) decreaseStock(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) RegisterInternalRoutes(mux *http.ServeMux, secret string) {
+	mux.HandleFunc("POST /internal/articles/stock/decrease", func(w http.ResponseWriter, r *http.Request) {
+		if secret == "" || subtle.ConstantTimeCompare(
+			[]byte(r.Header.Get("X-Internal-Secret")),
+			[]byte(secret),
+		) != 1 {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+
+		h.decreaseStock(w, r)
+	})
 }
