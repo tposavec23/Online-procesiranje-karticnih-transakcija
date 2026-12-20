@@ -16,9 +16,17 @@ import (
 
 var discardLogger = slog.New(slog.DiscardHandler)
 
-// fakeRepository keeps transactions in memory by idempotency key.
+// fakeRepository keeps transactions in memory by idempotency key. SalesTotal returns salesTotal and remembers the
+// arguments of its last call in salesTotalArgs.
 type fakeRepository struct {
-	byKey map[uuid.UUID]transaction.Transaction
+	byKey          map[uuid.UUID]transaction.Transaction
+	salesTotal     transaction.SalesTotal
+	salesTotalArgs *salesTotalArgs
+}
+
+type salesTotalArgs struct {
+	merchantID int
+	from, to   time.Time
 }
 
 func newFakeRepository() *fakeRepository {
@@ -55,6 +63,16 @@ func (r *fakeRepository) Decline(
 	reason transaction.DeclineReason,
 ) (transaction.Transaction, error) {
 	return r.saveResult(ctx, id, transaction.StatusDeclined, reason)
+}
+
+func (r *fakeRepository) SalesTotal(
+	_ context.Context,
+	merchantID int,
+	from, to time.Time,
+) (transaction.SalesTotal, error) {
+	r.salesTotalArgs = &salesTotalArgs{merchantID: merchantID, from: from, to: to}
+
+	return r.salesTotal, nil
 }
 
 func (r *fakeRepository) saveResult(
