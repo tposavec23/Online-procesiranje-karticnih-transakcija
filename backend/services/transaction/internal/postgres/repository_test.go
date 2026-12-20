@@ -142,15 +142,19 @@ func TestDecline(t *testing.T) {
 	require.Error(t, err, "a declined transaction cannot be approved")
 }
 
+// TestSalesTotal does not run in parallel: it sums up the transactions of all merchants, so no other test may store
+// transactions while it runs.
 func TestSalesTotal(t *testing.T) {
-	t.Parallel()
-
 	repo, pool := newRepository(t)
-	// A merchant of its own, so transactions of the tests running in parallel are not counted.
-	merchantID := 900000 + int(time.Now().UnixNano()%100000)
+	// The period starts now by the database's clock, so the transactions stored before this test are not counted.
+	dbNow := func() time.Time {
+		var now time.Time
+		require.NoError(t, pool.QueryRow(t.Context(), "SELECT now()").Scan(&now))
+		return now
+	}
+	from := dbNow()
 	store := func(amount transaction.Amount) uuid.UUID {
 		pending := newPendingTransaction(t, pool)
-		pending.MerchantID = merchantID
 		pending.Amount = amount
 		tx, _, err := repo.CreateOrGet(t.Context(), pending)
 		require.NoError(t, err)
@@ -163,16 +167,16 @@ func TestSalesTotal(t *testing.T) {
 	_, err = repo.Decline(t.Context(), store(5000), transaction.DeclineReasonIssuerDeclined)
 	require.NoError(t, err)
 	store(700) // stays pending
+	to := dbNow().Add(time.Millisecond)
 
-	now := time.Now()
-	total, err := repo.SalesTotal(t.Context(), merchantID, now.Add(-time.Hour), now.Add(time.Hour))
+	total, err := repo.SalesTotal(t.Context(), from, to)
 
 	require.NoError(t, err)
 	assert.Equal(t, transaction.SalesTotal{Total: 1700, ApprovedCount: 2, DeclinedCount: 1}, total,
 		"only approved amounts are summed; a pending transaction is in no count")
 
-	before, err := repo.SalesTotal(t.Context(), merchantID, now.Add(-2*time.Hour), now.Add(-time.Hour))
+	later, err := repo.SalesTotal(t.Context(), to, to.Add(time.Hour))
 
 	require.NoError(t, err)
-	assert.Equal(t, transaction.SalesTotal{}, before, "transactions created after the period are not counted")
+	assert.Equal(t, transaction.SalesTotal{}, later, "transactions created before the period are not counted")
 }

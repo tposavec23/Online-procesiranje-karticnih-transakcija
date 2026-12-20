@@ -1,6 +1,6 @@
 # transaction
 
-Service `transaction` charges a card for the items of a merchant's sale. It stores the charge as a `pending` transaction, asks the bank of the card to authorize it through that bank's bank-communication service (a card number starting with 3 or 4 belongs to Bank 1, with 5 to Bank 2) and sets it to `approved` or `declined` by the bank's decision, or to `declined` when the bank cannot be reached. Only the last four digits of the card number are stored. It also sums up a merchant's sales in a period.
+Service `transaction` charges a card for the items of a merchant's sale. It stores the charge as a `pending` transaction, asks the bank of the card to authorize it through that bank's bank-communication service (a card number starting with 3 or 4 belongs to Bank 1, with 5 to Bank 2) and sets it to `approved` or `declined` by the bank's decision, or to `declined` when the bank cannot be reached. Only the last four digits of the card number are stored. It also sums up the store's sales in a period.
 
 ## Configuration
 
@@ -59,10 +59,10 @@ The response is the transaction. A declined one also has a `declineReason`: `iss
 
 ### Sales total
 
-`GET /api/transactions/total?from=…&to=…` needs a merchant's token and returns the merchant's sales in the period: transactions created at or after `from` and before `to`. Both are RFC 3339 times with an offset, such as `2026-11-03T00:00:00+01:00`; to include a whole last day, `to` is the start of the next day. In a URL the `+` of the offset is sent as `%2B`.
+`GET /api/sales/total?from=…&to=…` needs a merchant's token and returns the sales of the whole store, of all merchants, in the period: transactions created at or after `from` and before `to`. Both are RFC 3339 times with an offset, such as `2026-11-03T00:00:00+01:00`; to include a whole last day, `to` is the start of the next day. In a URL the `+` of the offset is sent as `%2B`.
 
 ```
-curl -s localhost:8083/api/transactions/total \
+curl -s localhost:8083/api/sales/total \
   -G --data-urlencode "from=2026-11-03T00:00:00+01:00" --data-urlencode "to=2026-11-06T00:00:00+01:00" \
   -H "Authorization: Bearer $TOKEN"
 ```

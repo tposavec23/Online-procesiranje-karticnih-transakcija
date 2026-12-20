@@ -25,8 +25,7 @@ type fakeRepository struct {
 }
 
 type salesTotalArgs struct {
-	merchantID int
-	from, to   time.Time
+	from, to time.Time
 }
 
 func newFakeRepository() *fakeRepository {
@@ -65,12 +64,8 @@ func (r *fakeRepository) Decline(
 	return r.saveResult(ctx, id, transaction.StatusDeclined, reason)
 }
 
-func (r *fakeRepository) SalesTotal(
-	_ context.Context,
-	merchantID int,
-	from, to time.Time,
-) (transaction.SalesTotal, error) {
-	r.salesTotalArgs = &salesTotalArgs{merchantID: merchantID, from: from, to: to}
+func (r *fakeRepository) SalesTotal(_ context.Context, from, to time.Time) (transaction.SalesTotal, error) {
+	r.salesTotalArgs = &salesTotalArgs{from: from, to: to}
 
 	return r.salesTotal, nil
 }
@@ -354,12 +349,11 @@ func TestSalesTotal(t *testing.T) {
 	from := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
 	to := time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC)
 
-	total, err := transaction.NewService(repo, nil, discardLogger).SalesTotal(t.Context(), 7, from, to)
+	total, err := transaction.NewService(repo, nil, discardLogger).SalesTotal(t.Context(), from, to)
 
 	require.NoError(t, err)
 	assert.Equal(t, repo.salesTotal, total)
 	require.NotNil(t, repo.salesTotalArgs)
-	assert.Equal(t, 7, repo.salesTotalArgs.merchantID)
 	assert.Equal(t, from, repo.salesTotalArgs.from)
 	assert.Equal(t, to, repo.salesTotalArgs.to)
 }
@@ -378,7 +372,7 @@ func TestSalesTotal_invalidPeriod(t *testing.T) {
 
 			repo := newFakeRepository()
 
-			_, err := transaction.NewService(repo, nil, discardLogger).SalesTotal(t.Context(), 7, tt.from, tt.to)
+			_, err := transaction.NewService(repo, nil, discardLogger).SalesTotal(t.Context(), tt.from, tt.to)
 
 			verr, ok := errors.AsType[*transaction.ValidationError](err)
 			require.True(t, ok, "want a *ValidationError, got %v", err)

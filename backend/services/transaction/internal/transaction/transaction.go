@@ -60,7 +60,7 @@ type PendingTransaction struct {
 	CardLast4      string
 }
 
-// SalesTotal sums up a merchant's transactions in a period. Total is the sum of the approved transactions only.
+// SalesTotal sums up the store's transactions in a period. Total is the sum of the approved transactions only.
 type SalesTotal struct {
 	Total         Amount
 	ApprovedCount int
@@ -77,9 +77,9 @@ type Repository interface {
 	// Decline changes a pending transaction to declined with the reason and returns it. It fails if the transaction
 	// is not pending.
 	Decline(ctx context.Context, id uuid.UUID, reason DeclineReason) (Transaction, error)
-	// SalesTotal sums up the merchant's transactions created at or after from and before to. With no transactions
-	// in the period it returns a zero SalesTotal.
-	SalesTotal(ctx context.Context, merchantID int, from, to time.Time) (SalesTotal, error)
+	// SalesTotal sums up the transactions of all merchants created at or after from and before to. With no
+	// transactions in the period it returns a zero SalesTotal.
+	SalesTotal(ctx context.Context, from, to time.Time) (SalesTotal, error)
 }
 
 var (

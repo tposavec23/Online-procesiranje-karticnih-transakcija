@@ -9,12 +9,12 @@ import (
 	"sevenpay/backend/services/transaction/internal/transaction"
 )
 
-// New returns the HTTP API of the service. Only merchants can charge a card and see their sales total.
+// New returns the HTTP API of the service. Only merchants can charge a card and see the store's sales total.
 func New(logger *slog.Logger, tokens *auth.Tokens, transactions *transaction.Service) http.Handler {
 	mux := http.NewServeMux()
 	merchant := tokens.RequireRole(auth.RoleMerchant)
 	mux.Handle("POST /api/transactions", merchant(handleCharge(logger, transactions)))
-	mux.Handle("GET /api/transactions/total", merchant(handleSalesTotal(logger, transactions)))
+	mux.Handle("GET /api/sales/total", merchant(handleSalesTotal(logger, transactions)))
 
 	return mux
 }

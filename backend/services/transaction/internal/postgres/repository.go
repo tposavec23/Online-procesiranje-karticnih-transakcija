@@ -100,21 +100,17 @@ func (r *TransactionRepository) Decline(
 }
 
 // SalesTotal implements transaction.Repository.
-func (r *TransactionRepository) SalesTotal(
-	ctx context.Context,
-	merchantID int,
-	from, to time.Time,
-) (transaction.SalesTotal, error) {
+func (r *TransactionRepository) SalesTotal(ctx context.Context, from, to time.Time) (transaction.SalesTotal, error) {
 	var total transaction.SalesTotal
 	err := r.pool.QueryRow(ctx, `
 		SELECT coalesce((sum(amount) FILTER (WHERE status = 'approved') * 100)::bigint, 0),
 		       count(*) FILTER (WHERE status = 'approved'),
 		       count(*) FILTER (WHERE status = 'declined')
 		FROM transaction.transactions
-		WHERE merchant_id = $1 AND created_at >= $2 AND created_at < $3`,
-		merchantID, from, to).Scan(&total.Total, &total.ApprovedCount, &total.DeclinedCount)
+		WHERE created_at >= $1 AND created_at < $2`,
+		from, to).Scan(&total.Total, &total.ApprovedCount, &total.DeclinedCount)
 	if err != nil {
-		return transaction.SalesTotal{}, fmt.Errorf("sum transactions of merchant %d: %w", merchantID, err)
+		return transaction.SalesTotal{}, fmt.Errorf("sum transactions: %w", err)
 	}
 
 	return total, nil
