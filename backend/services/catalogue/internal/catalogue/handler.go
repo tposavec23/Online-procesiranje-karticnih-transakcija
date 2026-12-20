@@ -1,6 +1,7 @@
 package catalogue
 
 import (
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -88,4 +89,31 @@ func queryInt(r *http.Request, name string, fallback int) (int, error) {
 		return fallback, nil
 	}
 	return strconv.Atoi(value)
+}
+
+func (h *Handler) decreaseStock(w http.ResponseWriter, r *http.Request) {
+	var request StockUpdateRequest
+	r.Body = http.MaxBytesReader(w, r.Body, 8192)
+
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	err := h.service.decreaseStock(r.Context(), request)
+	if errors.Is(err, errInvalidStockUpdate) {
+		http.Error(w, "invalid stock update request", http.StatusBadRequest)
+		return
+	}
+	if errors.Is(err, errStockUpdateFailed) {
+		http.Error(w, "article not found or insufficient stock", http.StatusConflict)
+		return
+	}
+	if err != nil {
+		log.Printf("decrease stock: %v", err)
+		http.Error(w, "failed to update stock", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
