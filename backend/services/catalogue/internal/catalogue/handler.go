@@ -51,7 +51,38 @@ func (h *Handler) listArticles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	articles, err := h.service.fetchAll(r.Context(), search, limit, offset)
+	categoryID, err := queryOptional(r, "categoryId", strconv.Atoi)
+	if err != nil {
+		http.Error(w, "invalid categoryId", http.StatusBadRequest)
+		return
+	}
+
+	minPrice, err := queryOptional(r, "minPrice", parseInt64)
+	if err != nil {
+		http.Error(w, "invalid minPrice", http.StatusBadRequest)
+		return
+	}
+
+	maxPrice, err := queryOptional(r, "maxPrice", parseInt64)
+	if err != nil {
+		http.Error(w, "invalid maxPrice", http.StatusBadRequest)
+		return
+	}
+
+	inStock, err := queryOptional(r, "inStock", strconv.ParseBool)
+	if err != nil {
+		http.Error(w, "invalid inStock", http.StatusBadRequest)
+		return
+	}
+
+	filter := ArticleFilter{
+		Search:     search,
+		CategoryID: categoryID,
+		MinPrice:   minPrice,
+		MaxPrice:   maxPrice,
+		InStock:    inStock,
+	}
+	articles, err := h.service.fetchAll(r.Context(), filter, limit, offset)
 	if err != nil {
 		log.Printf("list articles: %v", err)
 		http.Error(w, "failed to fetch articles", http.StatusInternalServerError)
@@ -88,4 +119,21 @@ func queryInt(r *http.Request, name string, fallback int) (int, error) {
 		return fallback, nil
 	}
 	return strconv.Atoi(value)
+}
+
+// queryOptional parses the query parameter name, or returns nil when it is missing.
+func queryOptional[T any](r *http.Request, name string, parse func(string) (T, error)) (*T, error) {
+	value := r.URL.Query().Get(name)
+	if value == "" {
+		return nil, nil
+	}
+	v, err := parse(value)
+	if err != nil {
+		return nil, err
+	}
+	return &v, nil
+}
+
+func parseInt64(s string) (int64, error) {
+	return strconv.ParseInt(s, 10, 64)
 }
