@@ -19,7 +19,8 @@ fun ArticleDetailRoute(
     articleId: Int,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onAddToCart: (article: Article, quantity: Int) -> Unit = { _, _ ->}
+    onAddToCart: (article: Article, quantity: Int) -> Unit = { _, _ -> },
+    showAddToCart: Boolean = true
 ) {
     val viewModel: ArticleDetailViewModel = viewModel(
         key = "article-$articleId",
@@ -41,7 +42,8 @@ fun ArticleDetailRoute(
             article = current.article,
             onBack = onBack,
             modifier = modifier,
-            onAddToCart = { quantity -> onAddToCart(current.article, quantity)}
+            onAddToCart = { quantity -> onAddToCart(current.article, quantity) },
+            showAddToCart = showAddToCart
         )
 
         ArticleDetailUiState.NotFound -> ArticleDetailMessage(
