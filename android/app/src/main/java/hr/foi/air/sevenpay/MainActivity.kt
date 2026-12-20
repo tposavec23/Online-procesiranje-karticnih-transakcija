@@ -46,6 +46,7 @@ import hr.foi.air.sevenpay.ui.categories.CategoryScreen
 import hr.foi.air.sevenpay.ui.login.LoginScreen
 import hr.foi.air.sevenpay.ui.login.LoginViewModel
 import hr.foi.air.sevenpay.ui.payment.PaymentRoute
+import hr.foi.air.sevenpay.ui.sales.SalesTotalRoute
 import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -251,7 +252,8 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                     onLogoutClick = onLogout
                 )
 
-                MerchantTab.TRANSACTIONS -> Text(selectedTab.title)
+                // Until the transaction list (US-34) is done; it will then open this screen.
+                MerchantTab.TRANSACTIONS -> SalesTotalRoute()
             }
         }
     }
