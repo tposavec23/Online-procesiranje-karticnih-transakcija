@@ -10,3 +10,13 @@ type Article struct {
 	Price             int64  `json:"price"`
 	AvailableQuantity int    `json:"availableQuantity"`
 }
+
+type StockItem struct {
+	Code     string `json:"code"`
+	Quantity int    `json:"quantity"`
+}
+
+type StockUpdateRequest struct {
+	TransactionID string      `json:"transactionId"`
+	Items         []StockItem `json:"items"`
+}
