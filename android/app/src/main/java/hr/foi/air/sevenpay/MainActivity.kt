@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -110,6 +109,11 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
         factory = CartViewModel.Factory
     )
 
+    val catalogueViewModel: CatalogueViewModel = viewModel(
+        key = "merchant-catalogue-${user.id}",
+        factory = CatalogueViewModel.Factory
+    )
+
     val cartState by cartViewModel.state.collectAsStateWithLifecycle()
 
     val isConfirming by cartViewModel.isConfirming.collectAsStateWithLifecycle()
@@ -189,11 +193,6 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             onAddToCart = addToCart
                         )
                     } else {
-                        val catalogueViewModel: CatalogueViewModel = viewModel(
-                            key = "catalogue-${user.id}",
-                            factory = CatalogueViewModel.Factory
-                        )
-
                         LaunchedEffect(catalogueViewModel) {
                             catalogueViewModel.refreshCatalogue()
                         }
@@ -241,6 +240,7 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             onBack = finishCheckout,
                             onNewSale = {
                                 finishCheckout()
+                                selectedArticleId = null
                                 selectedTab = MerchantTab.ARTICLES
                             }
                         )
@@ -289,6 +289,10 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
         mutableStateOf<Int?>(null)
     }
 
+    var selectedArticleId by rememberSaveable {
+        mutableStateOf<Int?>(null)
+    }
+
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -302,6 +306,7 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                 selectedTab = selectedTab,
                 onTabSelected = {
                     selectedTab = it
+                    selectedArticleId = null
                 }
             )
         }
@@ -410,7 +415,62 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                     onLogoutClick = onLogout
                 )
 
-                AdminTab.ARTICLES -> Text(selectedTab.title)
+                AdminTab.ARTICLES -> {
+                    val articleId = selectedArticleId
+
+                    if (articleId != null) {
+                        BackHandler {
+                            selectedArticleId = null
+                        }
+
+                        ArticleDetailRoute(
+                            articleId = articleId,
+                            onBack = {
+                                selectedArticleId = null
+                            },
+                            showAddToCart = false
+                        )
+                    } else {
+                        val catalogueViewModel: CatalogueViewModel =
+                            viewModel(
+                                key = "admin-catalogue-${user.id}",
+                                factory = CatalogueViewModel.Factory
+                            )
+
+                        LaunchedEffect(catalogueViewModel) {
+                            catalogueViewModel.refreshCatalogue()
+                        }
+
+                        val state by catalogueViewModel.state.collectAsStateWithLifecycle()
+
+                        val categoriesState by catalogueViewModel.categoriesState
+                            .collectAsStateWithLifecycle()
+
+                        val selectedCategoryId by catalogueViewModel.selectedCategoryId
+                            .collectAsStateWithLifecycle()
+
+                        CatalogueScreen(
+                            state = state,
+                            onArticleClick = { article ->
+                                selectedArticleId = article.id
+                            },
+                            onRetry = {
+                                catalogueViewModel.loadArticles()
+                            },
+                            onLoadMore = {
+                                catalogueViewModel.loadMore()
+                            },
+                            initialQuery = catalogueViewModel.currentQuery,
+                            onQueryChange = catalogueViewModel::onQueryChange,
+                            onClearQuery = catalogueViewModel::clearQuery,
+                            showAddToCart = false,
+                            categoriesState = categoriesState,
+                            selectedCategoryId = selectedCategoryId,
+                            onCategorySelected = catalogueViewModel::onCategorySelected,
+                            onRetryCategories = catalogueViewModel::loadCategories
+                        )
+                    }
+                }
 
                 AdminTab.CATEGORIES -> {
                     val categoryViewModel: CategoryViewModel = viewModel(

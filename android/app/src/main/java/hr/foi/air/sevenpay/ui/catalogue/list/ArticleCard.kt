@@ -40,7 +40,8 @@ fun ArticleCard(
     article: Article,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onAddToCart: () -> Unit = {}
+    onAddToCart: () -> Unit = {},
+    showAddToCart: Boolean = true
 ) {
     Card(
         onClick = onClick,
@@ -76,20 +77,22 @@ fun ArticleCard(
                 )
                 Spacer(Modifier.width(12.dp))
                 StockChip(article.availableQuantity)
-                Spacer(Modifier.weight(1f))
-                FilledIconButton(
-                    onClick = onAddToCart,
-                    enabled = article.availableQuantity > 0,
-                    modifier = Modifier.size(52.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = Raspberry,
-                        contentColor = Color.White,
-                        disabledContainerColor = Border,
-                        disabledContentColor = SecondaryText
-                    )
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Dodaj u košaricu")
+                if (showAddToCart) {
+                    Spacer(Modifier.weight(1f))
+                    FilledIconButton(
+                        onClick = onAddToCart,
+                        enabled = article.availableQuantity > 0,
+                        modifier = Modifier.size(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = Raspberry,
+                            contentColor = Color.White,
+                            disabledContainerColor = Border,
+                            disabledContentColor = SecondaryText
+                        )
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = "Dodaj u košaricu")
+                    }
                 }
             }
         }
@@ -109,5 +112,17 @@ private fun ArticleCardPreview() {
 private fun ArticleCardUnavailablePreview() {
     SevenPayTheme {
         ArticleCard(article = sampleArticles[2], onClick = {})
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ArticleCardAdminPreview() {
+    SevenPayTheme {
+        ArticleCard(
+            article = sampleArticles.first(),
+            onClick = {},
+            showAddToCart = false
+        )
     }
 }

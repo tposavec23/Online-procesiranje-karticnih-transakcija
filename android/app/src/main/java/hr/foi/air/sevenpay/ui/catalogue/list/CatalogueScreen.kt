@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,10 +20,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +62,7 @@ import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
 // The server refuses search terms longer than 100 characters.
 private const val MAX_QUERY_LENGTH = 100
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CatalogueScreen(
     state: CatalogueUiState,
@@ -69,6 +74,7 @@ fun CatalogueScreen(
     initialQuery: String = "",
     onQueryChange: (String) -> Unit = {},
     onClearQuery: () -> Unit = {},
+    showAddToCart: Boolean = true,
     categoriesState: CatalogueCategoriesUiState =
         CatalogueCategoriesUiState.Success(emptyList()),
     selectedCategoryId: Int? = null,
@@ -91,7 +97,24 @@ fun CatalogueScreen(
             .padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(16.dp))
-        Text("Artikli", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Artikli", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+
+            IconButton(
+                onClick = onRetry,
+                enabled = state != CatalogueUiState.Loading
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Refresh,
+                    contentDescription = "Osvježi artikle",
+                    tint = Raspberry
+                )
+            }
+        }
         Spacer(Modifier.height(16.dp))
 
         SearchField(
@@ -208,27 +231,34 @@ fun CatalogueScreen(
                     color = SecondaryText
                 )
                 Spacer(Modifier.height(8.dp))
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 16.dp)
+                PullToRefreshBox(
+                    isRefreshing = false,
+                    onRefresh = onRetry,
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    items(state.articles, key = { it.id }) { article ->
-                        ArticleCard(
-                            article = article,
-                            onClick = {
-                                focusManager.clearFocus()
-                                onArticleClick(article)
-                            },
-                            onAddToCart = { onAddToCart(article) }
-                        )
-                    }
-                    if (state.hasMore) {
-                        item {
-                            LoadMoreFooter(
-                                isLoading = state.isLoadingMore,
-                                failed = state.loadMoreFailed,
-                                onClick = onLoadMore
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(bottom = 16.dp)
+                    ) {
+                        items(state.articles, key = { it.id }) { article ->
+                            ArticleCard(
+                                article = article,
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    onArticleClick(article)
+                                },
+                                onAddToCart = { onAddToCart(article) },
+                                showAddToCart = showAddToCart
                             )
+                        }
+                        if (state.hasMore) {
+                            item {
+                                LoadMoreFooter(
+                                    isLoading = state.isLoadingMore,
+                                    failed = state.loadMoreFailed,
+                                    onClick = onLoadMore
+                                )
+                            }
                         }
                     }
                 }
@@ -406,6 +436,20 @@ private fun CatalogueScreenEmptyPreview() {
 private fun CatalogueScreenErrorPreview() {
     SevenPayTheme {
         CatalogueScreen(CatalogueUiState.Error("Dohvat artikala nije uspio."), {}, {}, {})
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CatalogueScreenAdminPreview() {
+    SevenPayTheme {
+        CatalogueScreen(
+            state = CatalogueUiState.Success(sampleArticles),
+            onArticleClick = {},
+            onRetry = {},
+            onLoadMore = {},
+            showAddToCart = false
+        )
     }
 }
 

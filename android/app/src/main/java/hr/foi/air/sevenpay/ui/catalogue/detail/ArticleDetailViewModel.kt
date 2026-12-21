@@ -10,6 +10,7 @@ import hr.foi.air.sevenpay.SevenPayApplication
 import hr.foi.air.sevenpay.core.data.CatalogueRepository
 import hr.foi.air.sevenpay.core.exception.ArticleNotFoundException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,12 +24,11 @@ class ArticleDetailViewModel(
     private val _state = MutableStateFlow<ArticleDetailUiState>(ArticleDetailUiState.Loading)
     val state: StateFlow<ArticleDetailUiState> = _state.asStateFlow()
 
-    init {
-        load()
-    }
+    private var loadJob: Job? = null
 
     fun load() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.value = ArticleDetailUiState.Loading
             _state.value = try {
                 ArticleDetailUiState.Success(catalogueRepository.getArticle(articleId))
