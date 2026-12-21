@@ -173,7 +173,7 @@ func (h *Handler) decreaseStock(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) RegisterInternalRoutes(mux *http.ServeMux, secret string) {
 	mux.HandleFunc("POST /internal/articles/stock/decrease", func(w http.ResponseWriter, r *http.Request) {
-		if secret == "" || subtle.ConstantTimeCompare(
+		if subtle.ConstantTimeCompare(
 			[]byte(r.Header.Get("X-Internal-Secret")),
 			[]byte(secret),
 		) != 1 {
