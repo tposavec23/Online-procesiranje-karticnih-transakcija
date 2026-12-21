@@ -50,6 +50,8 @@ import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
+import hr.foi.air.sevenpay.ui.transactions.TransactionListRoute
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,7 +100,9 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
     var selectedArticleId by rememberSaveable {
         mutableStateOf<Int?>(null)
     }
-
+    var showSalesTotal by rememberSaveable {
+        mutableStateOf(false)
+    }
     // One id per payment, so every payment gets its own PaymentViewModel.
     var checkoutId by rememberSaveable {
         mutableStateOf<String?>(null)
@@ -165,6 +169,7 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                         if (!isConfirming) {
                             selectedTab = it
                             selectedArticleId = null
+                            showSalesTotal = false
                         }
                     }
                 )
@@ -269,7 +274,20 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                 )
 
                 // Until the transaction list (US-34) is done; it will then open this screen.
-                MerchantTab.TRANSACTIONS -> SalesTotalRoute()
+                MerchantTab.TRANSACTIONS -> {
+                    if (showSalesTotal) {
+                        BackHandler {
+                            showSalesTotal = false
+                        }
+
+                        SalesTotalRoute(onBack = { showSalesTotal = false })
+                    } else {
+                        TransactionListRoute(
+                            onSalesTotalClick = { showSalesTotal = true },
+                            onBrowseArticlesClick = { selectedTab = MerchantTab.ARTICLES }
+                        )
+                    }
+                }
             }
         }
     }
