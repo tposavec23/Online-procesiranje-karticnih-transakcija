@@ -48,6 +48,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)
+	handler.RegisterInternalRoutes(mux, cfg.InternalAPISecret)
 	cartHandler.RegisterRoutes(mux)
 	categoryHandler.RegisterRoutes(mux)
 

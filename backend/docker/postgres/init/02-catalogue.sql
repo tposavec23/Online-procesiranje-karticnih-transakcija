@@ -19,3 +19,8 @@ CREATE TABLE catalogue.article (
     created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE catalogue.stock_update (
+    transaction_id uuid PRIMARY KEY,
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

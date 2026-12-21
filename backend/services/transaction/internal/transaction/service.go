@@ -17,6 +17,7 @@ const (
 	// resultTimeout is the deadline of saving the bank's decision. It is separate from bankTimeout, so a late
 	// decision is still saved.
 	resultTimeout = 5 * time.Second
+	stockTimeout  = 2 * time.Second
 	// queryTimeout is the deadline of reading the sales total.
 	queryTimeout = 2 * time.Second
 )
@@ -36,6 +37,11 @@ type Authorizer interface {
 	Authorize(ctx context.Context, a Authorization) error
 }
 
+// StockUpdater requests a stock decrease from the catalogue service.
+type StockUpdater interface {
+	DecreaseStock(ctx context.Context, transactionID uuid.UUID, items []Item) error
+}
+
 // ChargeRequest is a merchant's request to charge a card for the items of a sale.
 type ChargeRequest struct {
 	MerchantID     int
@@ -46,15 +52,17 @@ type ChargeRequest struct {
 
 // Service charges cards and keeps the transactions. It is safe for concurrent use.
 type Service struct {
-	repo   Repository
-	banks  []BankRoute
-	logger *slog.Logger
+	repo         Repository
+	banks        []BankRoute
+	logger       *slog.Logger
+	stockUpdater StockUpdater
 }
 
 // NewService returns a Service that stores transactions in repo and asks the bank of the card, one of banks, to
-// authorize them. It logs to logger why a bank was unavailable.
-func NewService(repo Repository, banks []BankRoute, logger *slog.Logger) *Service {
-	return &Service{repo: repo, banks: banks, logger: logger}
+// authorize them. It updates stock through stockUpdater after an approved charge. It logs to logger why a bank
+// was unavailable or a stock update failed.
+func NewService(repo Repository, banks []BankRoute, logger *slog.Logger, stockUpdater StockUpdater) *Service {
+	return &Service{repo: repo, banks: banks, logger: logger, stockUpdater: stockUpdater}
 }
 
 // Charge stores the charge as a pending transaction, asks the card's bank to authorize it and sets it to approved, or
@@ -118,7 +126,20 @@ func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction
 		return Transaction{}, false, fmt.Errorf("save bank decision: %w", err)
 	}
 
+	if tx.Status == StatusApproved {
+		s.decreaseStock(ctx, tx, req.Items)
+	}
+
 	return tx, true, nil
+}
+
+func (s *Service) decreaseStock(ctx context.Context, tx Transaction, items []Item) {
+	stockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stockTimeout)
+	defer cancel()
+
+	if err := s.stockUpdater.DecreaseStock(stockCtx, tx.ID, items); err != nil {
+		s.logger.Error("stock update failed", "transaction_id", tx.ID, "error", err)
+	}
 }
 
 // declineUnknownBank declines a stored charge whose card belongs to none of the banks, so no bank is asked.

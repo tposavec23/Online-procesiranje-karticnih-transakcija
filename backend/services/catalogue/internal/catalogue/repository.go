@@ -11,6 +11,7 @@ import (
 )
 
 var errArticleNotFound = errors.New("article not found")
+var errStockUpdateFailed = errors.New("article not found or insufficient stock")
 
 const articleQuery = `
 	SELECT a.article_id,
@@ -85,4 +86,46 @@ func scanArticle(row pgx.Row) (Article, error) {
 	var a Article
 	err := row.Scan(&a.ID, &a.Code, &a.Name, &a.Description, &a.Category, &a.Price, &a.AvailableQuantity)
 	return a, err
+}
+
+func (r *ArticleRepository) decreaseStock(ctx context.Context, request StockUpdateRequest) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin stock update: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	result, err := tx.Exec(ctx, `
+		INSERT INTO catalogue.stock_update (transaction_id)
+		VALUES ($1)
+		ON CONFLICT (transaction_id) DO NOTHING`, request.TransactionID)
+	if err != nil {
+		return fmt.Errorf("record stock update: %w", err)
+	}
+
+	if result.RowsAffected() == 0 {
+		return nil
+	}
+
+	for _, item := range request.Items {
+		result, err := tx.Exec(ctx, `
+			UPDATE catalogue.article
+			SET available_quantity = available_quantity - $1,
+			    updated_at = CURRENT_TIMESTAMP
+			WHERE code = $2 AND available_quantity >= $1`,
+			item.Quantity, item.Code)
+		if err != nil {
+			return fmt.Errorf("update stock for article %s: %w", item.Code, err)
+		}
+
+		if result.RowsAffected() == 0 {
+			return fmt.Errorf("%w: %s", errStockUpdateFailed, item.Code)
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit stock update: %w", err)
+	}
+
+	return nil
 }

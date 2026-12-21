@@ -6,9 +6,10 @@ import (
 )
 
 type Config struct {
-	Port        string
-	DatabaseURL string
-	JWTSecret   string
+	Port              string
+	DatabaseURL       string
+	JWTSecret         string
+	InternalAPISecret string
 }
 
 // Load reads settings from environment variables.
@@ -28,5 +29,10 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("JWT_SECRET is not set")
 	}
 
-	return Config{Port: port, DatabaseURL: databaseURL, JWTSecret: jwtSecret}, nil
+	internalAPISecret := os.Getenv("INTERNAL_API_SECRET")
+	if internalAPISecret == "" {
+		return Config{}, fmt.Errorf("INTERNAL_API_SECRET is not set")
+	}
+
+	return Config{Port: port, DatabaseURL: databaseURL, JWTSecret: jwtSecret, InternalAPISecret: internalAPISecret}, nil
 }

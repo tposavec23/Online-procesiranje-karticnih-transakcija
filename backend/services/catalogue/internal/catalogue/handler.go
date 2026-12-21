@@ -1,6 +1,8 @@
 package catalogue
 
 import (
+	"crypto/subtle"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -140,4 +142,45 @@ func queryOptional[T any](r *http.Request, name string, parse func(string) (T, e
 
 func parseInt64(s string) (int64, error) {
 	return strconv.ParseInt(s, 10, 64)
+}
+
+func (h *Handler) decreaseStock(w http.ResponseWriter, r *http.Request) {
+	var request StockUpdateRequest
+	r.Body = http.MaxBytesReader(w, r.Body, 8192)
+
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	err := h.service.decreaseStock(r.Context(), request)
+	if errors.Is(err, errInvalidStockUpdate) {
+		http.Error(w, "invalid stock update request", http.StatusBadRequest)
+		return
+	}
+	if errors.Is(err, errStockUpdateFailed) {
+		http.Error(w, "article not found or insufficient stock", http.StatusConflict)
+		return
+	}
+	if err != nil {
+		log.Printf("decrease stock: %v", err)
+		http.Error(w, "failed to update stock", http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) RegisterInternalRoutes(mux *http.ServeMux, secret string) {
+	mux.HandleFunc("POST /internal/articles/stock/decrease", func(w http.ResponseWriter, r *http.Request) {
+		if subtle.ConstantTimeCompare(
+			[]byte(r.Header.Get("X-Internal-Secret")),
+			[]byte(secret),
+		) != 1 {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+
+		h.decreaseStock(w, r)
+	})
 }
