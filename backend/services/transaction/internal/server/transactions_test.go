@@ -131,6 +131,7 @@ type api struct {
 	handler http.Handler
 	tokens  *auth.Tokens
 	logs    *bytes.Buffer
+	repo    *memoryRepository
 }
 
 func newAPI(t *testing.T, authorize authorizerFunc) api {
@@ -145,7 +146,7 @@ func newAPI(t *testing.T, authorize authorizerFunc) api {
 	banks := []transaction.BankRoute{{Bank: "bank1", Prefixes: []string{"3"}, Authorizer: authorize}}
 	transactions := transaction.NewService(repo, banks, logger, noopStockUpdater{})
 
-	return api{handler: server.New(logger, tokens, transactions), tokens: tokens, logs: &logs}
+	return api{handler: server.New(logger, tokens, transactions), tokens: tokens, logs: &logs, repo: repo}
 }
 
 // charge sends a charge as the user with the idempotency key; an empty key leaves the header out.
