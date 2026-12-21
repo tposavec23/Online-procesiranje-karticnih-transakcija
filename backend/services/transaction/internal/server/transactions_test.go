@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -29,7 +31,8 @@ const (
 
 // memoryRepository keeps transactions in memory by idempotency key.
 type memoryRepository struct {
-	byKey map[uuid.UUID]transaction.Transaction
+	byKey   map[uuid.UUID]transaction.Transaction
+	listErr error
 }
 
 func (r *memoryRepository) CreateOrGet(
@@ -79,6 +82,17 @@ func (r *memoryRepository) SalesTotal(_ context.Context, _, _ time.Time) (transa
 	}
 
 	return total, nil
+}
+
+// List returns the newest first by id: the transactions kept here have no creation time, and a UUIDv7 grows with time.
+func (r *memoryRepository) List(context.Context) ([]transaction.Transaction, error) {
+	if r.listErr != nil {
+		return nil, r.listErr
+	}
+
+	return slices.SortedFunc(maps.Values(r.byKey), func(a, b transaction.Transaction) int {
+		return b.ID.Compare(a.ID)
+	}), nil
 }
 
 func (r *memoryRepository) saveResult(

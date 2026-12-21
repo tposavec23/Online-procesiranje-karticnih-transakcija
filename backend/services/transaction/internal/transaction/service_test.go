@@ -22,6 +22,8 @@ type fakeRepository struct {
 	byKey          map[uuid.UUID]transaction.Transaction
 	salesTotal     transaction.SalesTotal
 	salesTotalArgs *salesTotalArgs
+	list           []transaction.Transaction
+	listErr        error
 }
 
 type salesTotalArgs struct {
@@ -68,6 +70,9 @@ func (r *fakeRepository) SalesTotal(_ context.Context, from, to time.Time) (tran
 	r.salesTotalArgs = &salesTotalArgs{from: from, to: to}
 
 	return r.salesTotal, nil
+}
+func (r *fakeRepository) List(context.Context) ([]transaction.Transaction, error) {
+	return r.list, r.listErr
 }
 
 func (r *fakeRepository) saveResult(
@@ -543,4 +548,26 @@ func TestCharge_stockUpdatedOnlyOnce(t *testing.T) {
 	assert.Equal(t, first, again)
 	assert.Equal(t, 1, bankCalls)
 	assert.Equal(t, 1, stockCalls)
+}
+func TestList(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeRepository()
+	repo.list = []transaction.Transaction{{ID: uuid.NewV7(), Amount: 1299, Status: transaction.StatusApproved}}
+
+	list, err := transaction.NewService(repo, nil, discardLogger, noopStockUpdater).List(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, repo.list, list)
+}
+
+func TestList_repositoryError(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeRepository()
+	repo.listErr = errors.New("database is down")
+
+	_, err := transaction.NewService(repo, nil, discardLogger, noopStockUpdater).List(t.Context())
+
+	assert.ErrorIs(t, err, repo.listErr)
 }
