@@ -189,10 +189,22 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             onAddToCart = addToCart
                         )
                     } else {
-                        val catalogueViewModel: CatalogueViewModel =
-                            viewModel(factory = CatalogueViewModel.Factory)
+                        val catalogueViewModel: CatalogueViewModel = viewModel(
+                            key = "catalogue-${user.id}",
+                            factory = CatalogueViewModel.Factory
+                        )
+
+                        LaunchedEffect(catalogueViewModel) {
+                            catalogueViewModel.refreshCatalogue()
+                        }
 
                         val state by catalogueViewModel.state.collectAsStateWithLifecycle()
+
+                        val categoriesState by catalogueViewModel.categoriesState
+                            .collectAsStateWithLifecycle()
+
+                        val selectedCategoryId by catalogueViewModel.selectedCategoryId
+                            .collectAsStateWithLifecycle()
 
                         CatalogueScreen(
                             state = state,
@@ -210,7 +222,11 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             },
                             initialQuery = catalogueViewModel.currentQuery,
                             onQueryChange = catalogueViewModel::onQueryChange,
-                            onClearQuery = catalogueViewModel::clearQuery
+                            onClearQuery = catalogueViewModel::clearQuery,
+                            categoriesState = categoriesState,
+                            selectedCategoryId = selectedCategoryId,
+                            onCategorySelected = catalogueViewModel::onCategorySelected,
+                            onRetryCategories = catalogueViewModel::loadCategories
                         )
                     }
                 }
