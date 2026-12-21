@@ -8,11 +8,15 @@ import hr.foi.air.sevenpay.core.network.TransactionApi
 import hr.foi.air.sevenpay.core.network.model.ChargeItem
 import hr.foi.air.sevenpay.core.network.model.ChargeRequest
 import retrofit2.HttpException
+import hr.foi.air.sevenpay.core.model.SalesTotal
+import java.time.Instant
 
 interface TransactionRepository {
     // The same idempotencyKey never charges twice. InvalidChargeException means the request was refused
     // and nothing was charged (400, 401, 403).
     suspend fun charge(idempotencyKey: String, card: Card, items: List<CartItem>): Transaction
+    // Total of approved sales in [from, to): "from" is included, "to" is not.
+    suspend fun salesTotal(from: Instant, to: Instant): SalesTotal
 }
 
 class NetworkTransactionRepository(
@@ -34,4 +38,7 @@ class NetworkTransactionRepository(
             throw e
         }
     }
+
+    override suspend fun salesTotal(from: Instant, to: Instant): SalesTotal =
+        api.salesTotal(from.toString(), to.toString())
 }
