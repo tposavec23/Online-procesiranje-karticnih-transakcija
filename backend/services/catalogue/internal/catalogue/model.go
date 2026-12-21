@@ -1,6 +1,6 @@
 package catalogue
 
-// Article is a single item in the catalogue.
+// Article represents an article in the catalogue.
 type Article struct {
 	ID                int    `json:"id"`
 	Code              string `json:"code"`
@@ -19,4 +19,13 @@ type StockItem struct {
 type StockUpdateRequest struct {
 	TransactionID string      `json:"transactionId"`
 	Items         []StockItem `json:"items"`
+}
+
+// ArticleFilter selects the articles to list. A nil field does not filter.
+type ArticleFilter struct {
+	Search     string
+	CategoryID *int
+	MinPrice   *int64 // in cents
+	MaxPrice   *int64 // in cents
+	InStock    *bool
 }

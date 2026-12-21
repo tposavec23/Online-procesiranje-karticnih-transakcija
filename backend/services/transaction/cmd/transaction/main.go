@@ -60,15 +60,11 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 	if err != nil {
 		return fmt.Errorf("BANK_COMMUNICATION_2_URL: %w", err)
 	}
-	logger := slog.New(slog.NewJSONHandler(stdout, nil))
-
-	var stockUpdater transaction.StockUpdater
 	catalogueClient, err := catalogue.New(cfg.catalogueURL, cfg.internalAPISecret)
 	if err != nil {
-		logger.Error("stock updater unavailable", "error", err)
-	} else {
-		stockUpdater = catalogueClient
+		return fmt.Errorf("CATALOGUE_URL: %w", err)
 	}
+	logger := slog.New(slog.NewJSONHandler(stdout, nil))
 
 	pool, err := pgxpool.New(ctx, cfg.databaseURL)
 	if err != nil {
@@ -84,7 +80,7 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 		{Bank: "bank1", Prefixes: []string{"3", "4"}, Authorizer: bank1},
 		{Bank: "bank2", Prefixes: []string{"5"}, Authorizer: bank2},
 	}
-	transactions := transaction.NewServiceWithStockUpdater(postgres.NewTransactionRepository(pool), banks, logger, stockUpdater)
+	transactions := transaction.NewService(postgres.NewTransactionRepository(pool), banks, logger, catalogueClient)
 	srv := &http.Server{
 		Addr:              ":" + cfg.port,
 		Handler:           server.New(logger, tokens, transactions),
@@ -136,6 +132,10 @@ func loadConfig(getenv func(string) string) (config, error) {
 		return config{}, errors.New("BANK_COMMUNICATION_1_URL is not set")
 	case cfg.bankCommunication2URL == "":
 		return config{}, errors.New("BANK_COMMUNICATION_2_URL is not set")
+	case cfg.catalogueURL == "":
+		return config{}, errors.New("CATALOGUE_URL is not set")
+	case cfg.internalAPISecret == "":
+		return config{}, errors.New("INTERNAL_API_SECRET is not set")
 	}
 
 	return cfg, nil

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/stretchr/testify/assert"
@@ -63,6 +64,23 @@ func (r *memoryRepository) Decline(
 	return r.saveResult(id, transaction.StatusDeclined, reason)
 }
 
+// SalesTotal sums up all stored transactions. It ignores the period, because the transactions kept here have no
+// creation time; the period itself is tested in the postgres package.
+func (r *memoryRepository) SalesTotal(_ context.Context, _, _ time.Time) (transaction.SalesTotal, error) {
+	var total transaction.SalesTotal
+	for _, tx := range r.byKey {
+		switch tx.Status {
+		case transaction.StatusApproved:
+			total.Total += tx.Amount
+			total.ApprovedCount++
+		case transaction.StatusDeclined:
+			total.DeclinedCount++
+		}
+	}
+
+	return total, nil
+}
+
 func (r *memoryRepository) saveResult(
 	id uuid.UUID,
 	status transaction.Status,
@@ -88,6 +106,12 @@ func (f authorizerFunc) Authorize(ctx context.Context, a transaction.Authorizati
 
 func approve(context.Context, transaction.Authorization) error { return nil }
 
+type noopStockUpdater struct{}
+
+func (noopStockUpdater) DecreaseStock(context.Context, uuid.UUID, []transaction.Item) error {
+	return nil
+}
+
 // api is the HTTP API with a bank that answers with authorize, and the buffer it logs to.
 type api struct {
 	handler http.Handler
@@ -105,7 +129,7 @@ func newAPI(t *testing.T, authorize authorizerFunc) api {
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
 
 	banks := []transaction.BankRoute{{Bank: "bank1", Prefixes: []string{"3"}, Authorizer: authorize}}
-	transactions := transaction.NewService(repo, banks, logger)
+	transactions := transaction.NewService(repo, banks, logger, noopStockUpdater{})
 
 	return api{handler: server.New(logger, tokens, transactions), tokens: tokens, logs: &logs}
 }

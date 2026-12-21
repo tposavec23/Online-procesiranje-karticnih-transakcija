@@ -5,6 +5,7 @@ import (
 	"os"
 	"sync"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -139,4 +140,43 @@ func TestDecline(t *testing.T) {
 
 	_, err = repo.Approve(t.Context(), tx.ID)
 	require.Error(t, err, "a declined transaction cannot be approved")
+}
+
+// TestSalesTotal does not run in parallel: it sums up the transactions of all merchants, so no other test may store
+// transactions while it runs.
+func TestSalesTotal(t *testing.T) {
+	repo, pool := newRepository(t)
+	// The period starts now by the database's clock, so the transactions stored before this test are not counted.
+	dbNow := func() time.Time {
+		var now time.Time
+		require.NoError(t, pool.QueryRow(t.Context(), "SELECT now()").Scan(&now))
+		return now
+	}
+	from := dbNow()
+	store := func(amount transaction.Amount) uuid.UUID {
+		pending := newPendingTransaction(t, pool)
+		pending.Amount = amount
+		tx, _, err := repo.CreateOrGet(t.Context(), pending)
+		require.NoError(t, err)
+		return tx.ID
+	}
+	_, err := repo.Approve(t.Context(), store(1299))
+	require.NoError(t, err)
+	_, err = repo.Approve(t.Context(), store(401))
+	require.NoError(t, err)
+	_, err = repo.Decline(t.Context(), store(5000), transaction.DeclineReasonIssuerDeclined)
+	require.NoError(t, err)
+	store(700) // stays pending
+	to := dbNow().Add(time.Millisecond)
+
+	total, err := repo.SalesTotal(t.Context(), from, to)
+
+	require.NoError(t, err)
+	assert.Equal(t, transaction.SalesTotal{Total: 1700, ApprovedCount: 2, DeclinedCount: 1}, total,
+		"only approved amounts are summed; a pending transaction is in no count")
+
+	later, err := repo.SalesTotal(t.Context(), to, to.Add(time.Hour))
+
+	require.NoError(t, err)
+	assert.Equal(t, transaction.SalesTotal{}, later, "transactions created before the period are not counted")
 }

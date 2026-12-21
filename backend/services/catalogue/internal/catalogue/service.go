@@ -6,8 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-
-	"github.com/jackc/pgx/v5/pgtype"
+	"uuid"
 )
 
 var errInvalidStockUpdate = errors.New("invalid stock update request")
@@ -21,8 +20,8 @@ func NewArticleService(repo *ArticleRepository) *ArticleService {
 	return &ArticleService{repo: repo}
 }
 
-func (s *ArticleService) fetchAll(ctx context.Context, search string, limit, offset int) ([]Article, error) {
-	articles, err := s.repo.fetchAll(ctx, search, limit, offset)
+func (s *ArticleService) fetchAll(ctx context.Context, filter ArticleFilter, limit, offset int) ([]Article, error) {
+	articles, err := s.repo.fetchAll(ctx, filter, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("fetch all articles: %w", err)
 	}
@@ -41,8 +40,7 @@ func (s *ArticleService) fetchByID(ctx context.Context, id int) (Article, error)
 }
 
 func (s *ArticleService) decreaseStock(ctx context.Context, request StockUpdateRequest) error {
-	var transactionID pgtype.UUID
-	if err := transactionID.Scan(request.TransactionID); err != nil || !transactionID.Valid || transactionID.Bytes == [16]byte{} {
+	if _, err := uuid.Parse(request.TransactionID); err != nil {
 		return errInvalidStockUpdate
 	}
 
@@ -55,8 +53,6 @@ func (s *ArticleService) decreaseStock(ctx context.Context, request StockUpdateR
 			return errInvalidStockUpdate
 		}
 	}
-
-	request.TransactionID = transactionID.String()
 
 	sort.Slice(request.Items, func(i, j int) bool {
 		return request.Items[i].Code < request.Items[j].Code

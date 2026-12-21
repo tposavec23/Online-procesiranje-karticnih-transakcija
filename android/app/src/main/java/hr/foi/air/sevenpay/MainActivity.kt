@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +45,7 @@ import hr.foi.air.sevenpay.ui.categories.CategoryScreen
 import hr.foi.air.sevenpay.ui.login.LoginScreen
 import hr.foi.air.sevenpay.ui.login.LoginViewModel
 import hr.foi.air.sevenpay.ui.payment.PaymentRoute
+import hr.foi.air.sevenpay.ui.sales.SalesTotalRoute
 import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -193,8 +193,17 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             onAddToCart = addToCart
                         )
                     } else {
+                        LaunchedEffect(catalogueViewModel) {
+                            catalogueViewModel.refreshCatalogue()
+                        }
 
                         val state by catalogueViewModel.state.collectAsStateWithLifecycle()
+
+                        val categoriesState by catalogueViewModel.categoriesState
+                            .collectAsStateWithLifecycle()
+
+                        val selectedCategoryId by catalogueViewModel.selectedCategoryId
+                            .collectAsStateWithLifecycle()
 
                         CatalogueScreen(
                             state = state,
@@ -212,7 +221,11 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             },
                             initialQuery = catalogueViewModel.currentQuery,
                             onQueryChange = catalogueViewModel::onQueryChange,
-                            onClearQuery = catalogueViewModel::clearQuery
+                            onClearQuery = catalogueViewModel::clearQuery,
+                            categoriesState = categoriesState,
+                            selectedCategoryId = selectedCategoryId,
+                            onCategorySelected = catalogueViewModel::onCategorySelected,
+                            onRetryCategories = catalogueViewModel::loadCategories
                         )
                     }
                 }
@@ -227,7 +240,7 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             onBack = finishCheckout,
                             onNewSale = {
                                 finishCheckout()
-                                catalogueViewModel.loadArticles()
+                                selectedArticleId = null
                                 selectedTab = MerchantTab.ARTICLES
                             }
                         )
@@ -255,7 +268,8 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                     onLogoutClick = onLogout
                 )
 
-                MerchantTab.TRANSACTIONS -> Text(selectedTab.title)
+                // Until the transaction list (US-34) is done; it will then open this screen.
+                MerchantTab.TRANSACTIONS -> SalesTotalRoute()
             }
         }
     }
@@ -423,7 +437,17 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                                 factory = CatalogueViewModel.Factory
                             )
 
+                        LaunchedEffect(catalogueViewModel) {
+                            catalogueViewModel.refreshCatalogue()
+                        }
+
                         val state by catalogueViewModel.state.collectAsStateWithLifecycle()
+
+                        val categoriesState by catalogueViewModel.categoriesState
+                            .collectAsStateWithLifecycle()
+
+                        val selectedCategoryId by catalogueViewModel.selectedCategoryId
+                            .collectAsStateWithLifecycle()
 
                         CatalogueScreen(
                             state = state,
@@ -439,7 +463,11 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                             initialQuery = catalogueViewModel.currentQuery,
                             onQueryChange = catalogueViewModel::onQueryChange,
                             onClearQuery = catalogueViewModel::clearQuery,
-                            showAddToCart = false
+                            showAddToCart = false,
+                            categoriesState = categoriesState,
+                            selectedCategoryId = selectedCategoryId,
+                            onCategorySelected = catalogueViewModel::onCategorySelected,
+                            onRetryCategories = catalogueViewModel::loadCategories
                         )
                     }
                 }

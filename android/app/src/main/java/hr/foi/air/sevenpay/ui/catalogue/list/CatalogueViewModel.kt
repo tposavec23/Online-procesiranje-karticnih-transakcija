@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import hr.foi.air.sevenpay.SevenPayApplication
 import hr.foi.air.sevenpay.core.data.CatalogueRepository
+import hr.foi.air.sevenpay.core.data.CategoryRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -17,11 +18,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class CatalogueViewModel(
-    private val catalogueRepository: CatalogueRepository
+    private val catalogueRepository: CatalogueRepository,
+    private val categoryRepository: CategoryRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<CatalogueUiState>(CatalogueUiState.Loading)
     val state: StateFlow<CatalogueUiState> = _state.asStateFlow()
+
+    private val _categoriesState =
+        MutableStateFlow<CatalogueCategoriesUiState>(CatalogueCategoriesUiState.Loading)
+    val categoriesState: StateFlow<CatalogueCategoriesUiState> =
+        _categoriesState.asStateFlow()
+
+    private val _selectedCategoryId = MutableStateFlow<Int?>(null)
+    val selectedCategoryId: StateFlow<Int?> = _selectedCategoryId.asStateFlow()
+
+    private var loadedCategoryId: Int? = null
 
     // The latest term the user asked for, and the term the shown results belong to.
     private var searchTerm = ""
@@ -29,12 +41,46 @@ class CatalogueViewModel(
 
     private var loadJob: Job? = null
     private var loadMoreJob: Job? = null
+    private var loadCategoriesJob: Job? = null
 
     // The screen reads this once to fill the search field when it is shown again.
     val currentQuery: String get() = searchTerm
 
-    init {
+    fun refreshCatalogue() {
+        loadCategories()
         loadArticles()
+    }
+
+    fun loadCategories() {
+        loadCategoriesJob?.cancel()
+        loadCategoriesJob = viewModelScope.launch {
+            _categoriesState.value = CatalogueCategoriesUiState.Loading
+
+            try {
+                val categories = categoryRepository.getCategories()
+                val selectedId = _selectedCategoryId.value
+
+                if (selectedId != null && categories.none { it.id == selectedId }) {
+                    onCategorySelected(null)
+                }
+
+                _categoriesState.value =
+                    CatalogueCategoriesUiState.Success(categories)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _categoriesState.value = CatalogueCategoriesUiState.Error(
+                    "Dohvat kategorija nije uspio. Provjerite vezu i pokušajte ponovno."
+                )
+            }
+        }
+    }
+
+    fun onCategorySelected(categoryId: Int?) {
+        if (_selectedCategoryId.value == categoryId) return
+
+        _selectedCategoryId.value = categoryId
+        startLoad(delayMillis = 0)
     }
 
     fun loadArticles() {
@@ -61,15 +107,16 @@ class CatalogueViewModel(
         loadMoreJob?.cancel()
         loadJob = viewModelScope.launch {
             if (delayMillis > 0) delay(delayMillis)
-            fetchFirstPage(searchTerm)
+            fetchFirstPage(searchTerm, _selectedCategoryId.value)
         }
     }
 
-    private suspend fun fetchFirstPage(term: String) {
+    private suspend fun fetchFirstPage(term: String, categoryId: Int?) {
         _state.value = CatalogueUiState.Loading
         _state.value = try {
-            val articles = catalogueRepository.getArticles(PAGE_SIZE, 0, term)
+            val articles = catalogueRepository.getArticles(PAGE_SIZE, 0, term, categoryId)
             loadedTerm = term
+            loadedCategoryId = categoryId
             when {
                 articles.isNotEmpty() -> CatalogueUiState.Success(
                     articles = articles,
@@ -92,13 +139,17 @@ class CatalogueViewModel(
     fun loadMore() {
         val current = _state.value as? CatalogueUiState.Success ?: return
         if (!current.hasMore || current.isLoadingMore) return
+        if (loadJob?.isActive == true) return
 
         val term = loadedTerm
+        val categoryId = loadedCategoryId
         _state.value = current.copy(isLoadingMore = true, loadMoreFailed = false)
 
         loadMoreJob = viewModelScope.launch {
             try {
-                val next = catalogueRepository.getArticles(PAGE_SIZE, current.articles.size, term)
+                val next = catalogueRepository.getArticles(
+                    PAGE_SIZE, current.articles.size, term, categoryId
+                )
                 _state.value = CatalogueUiState.Success(
                     articles = current.articles + next,
                     hasMore = next.size == PAGE_SIZE
@@ -118,7 +169,10 @@ class CatalogueViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val application = this[APPLICATION_KEY] as SevenPayApplication
-                CatalogueViewModel(application.container.catalogueRepository)
+                CatalogueViewModel(
+                    application.container.catalogueRepository,
+                    application.container.categoryRepository
+                )
             }
         }
     }

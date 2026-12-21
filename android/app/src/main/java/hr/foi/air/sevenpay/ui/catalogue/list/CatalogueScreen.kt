@@ -50,6 +50,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hr.foi.air.sevenpay.core.model.Article
+import hr.foi.air.sevenpay.core.model.Category
 import hr.foi.air.sevenpay.ui.catalogue.sampleArticles
 import hr.foi.air.sevenpay.ui.theme.Border
 import hr.foi.air.sevenpay.ui.theme.CreamBackground
@@ -73,7 +74,12 @@ fun CatalogueScreen(
     initialQuery: String = "",
     onQueryChange: (String) -> Unit = {},
     onClearQuery: () -> Unit = {},
-    showAddToCart: Boolean = true
+    showAddToCart: Boolean = true,
+    categoriesState: CatalogueCategoriesUiState =
+        CatalogueCategoriesUiState.Success(emptyList()),
+    selectedCategoryId: Int? = null,
+    onCategorySelected: (Int?) -> Unit = {},
+    onRetryCategories: () -> Unit = {}
 ) {
     // The text is kept here so typing stays smooth. The view model only gets the search term.
     var queryText by rememberSaveable { mutableStateOf(initialQuery) }
@@ -123,6 +129,62 @@ fun CatalogueScreen(
 
         Spacer(Modifier.height(12.dp))
 
+        when (categoriesState) {
+            CatalogueCategoriesUiState.Loading -> {
+                CategoryFilterRow(
+                    categories = emptyList(),
+                    selectedCategoryId = selectedCategoryId,
+                    onCategorySelected = onCategorySelected
+                )
+
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .size(24.dp),
+                    color = Raspberry
+                )
+            }
+
+            is CatalogueCategoriesUiState.Success -> {
+                CategoryFilterRow(
+                    categories = categoriesState.categories,
+                    selectedCategoryId = selectedCategoryId,
+                    onCategorySelected = onCategorySelected
+                )
+            }
+
+            is CatalogueCategoriesUiState.Error -> {
+                CategoryFilterRow(
+                    categories = emptyList(),
+                    selectedCategoryId = selectedCategoryId,
+                    onCategorySelected = onCategorySelected
+                )
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        categoriesState.message,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    OutlinedButton(
+                        onClick = onRetryCategories,
+                        border = BorderStroke(1.dp, Raspberry),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = Raspberry
+                        )
+                    ) {
+                        Text("Ponovno učitaj kategorije")
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
         when (state) {
             CatalogueUiState.Loading -> CenteredContent {
                 CircularProgressIndicator(color = Raspberry)
@@ -130,7 +192,11 @@ fun CatalogueScreen(
 
             CatalogueUiState.Empty -> CenteredContent {
                 Text(
-                    "Trenutno nema dostupnih artikala.",
+                    text = if (selectedCategoryId != null) {
+                        "U odabranoj kategoriji nema artikala."
+                    } else {
+                        "Trenutno nema dostupnih artikala."
+                    },
                     color = SecondaryText,
                     textAlign = TextAlign.Center
                 )
@@ -383,6 +449,49 @@ private fun CatalogueScreenAdminPreview() {
             onRetry = {},
             onLoadMore = {},
             showAddToCart = false
+        )
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CatalogueScreenCategoriesPreview() {
+    SevenPayTheme {
+        CatalogueScreen(
+            state = CatalogueUiState.Success(sampleArticles),
+            onArticleClick = {},
+            onRetry = {},
+            onLoadMore = {},
+            categoriesState = CatalogueCategoriesUiState.Success(
+                listOf(
+                    Category(1, "Torte", ""),
+                    Category(2, "Kolači", ""),
+                    Category(3, "Peciva", ""),
+                    Category(4, "Pića", "")
+                )
+            ),
+            selectedCategoryId = 1
+        )
+    }
+}
+
+@Preview(showBackground = true, heightDp = 800)
+@Composable
+private fun CatalogueScreenEmptyCategoryPreview() {
+    SevenPayTheme {
+        CatalogueScreen(
+            state = CatalogueUiState.Empty,
+            onArticleClick = {},
+            onRetry = {},
+            onLoadMore = {},
+            categoriesState = CatalogueCategoriesUiState.Success(
+                listOf(
+                    Category(1, "Torte", ""),
+                    Category(2, "Kolači", ""),
+                    Category(3, "Peciva", "")
+                )
+            ),
+            selectedCategoryId = 3
         )
     }
 }

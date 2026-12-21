@@ -18,6 +18,8 @@ const (
 	// decision is still saved.
 	resultTimeout = 5 * time.Second
 	stockTimeout  = 2 * time.Second
+	// queryTimeout is the deadline of reading the sales total.
+	queryTimeout = 2 * time.Second
 )
 
 // Authorization is a payment the bank is asked to authorize.
@@ -37,7 +39,7 @@ type Authorizer interface {
 
 // StockUpdater requests a stock decrease from the catalogue service.
 type StockUpdater interface {
-	DecreaseStock(ctx context.Context, transactionID string, items []Item) error
+	DecreaseStock(ctx context.Context, transactionID uuid.UUID, items []Item) error
 }
 
 // ChargeRequest is a merchant's request to charge a card for the items of a sale.
@@ -57,16 +59,10 @@ type Service struct {
 }
 
 // NewService returns a Service that stores transactions in repo and asks the bank of the card, one of banks, to
-// authorize them. It logs to logger why a bank was unavailable.
-func NewService(repo Repository, banks []BankRoute, logger *slog.Logger) *Service {
-	return &Service{repo: repo, banks: banks, logger: logger}
-}
-
-// NewServiceWithStockUpdater creates a service with stock update support.
-func NewServiceWithStockUpdater(repo Repository, banks []BankRoute, logger *slog.Logger, stockUpdater StockUpdater) *Service {
-	service := NewService(repo, banks, logger)
-	service.stockUpdater = stockUpdater
-	return service
+// authorize them. It updates stock through stockUpdater after an approved charge. It logs to logger why a bank
+// was unavailable or a stock update failed.
+func NewService(repo Repository, banks []BankRoute, logger *slog.Logger, stockUpdater StockUpdater) *Service {
+	return &Service{repo: repo, banks: banks, logger: logger, stockUpdater: stockUpdater}
 }
 
 // Charge stores the charge as a pending transaction, asks the card's bank to authorize it and sets it to approved, or
@@ -130,7 +126,7 @@ func (s *Service) Charge(ctx context.Context, req ChargeRequest) (tx Transaction
 		return Transaction{}, false, fmt.Errorf("save bank decision: %w", err)
 	}
 
-	if tx.Status == StatusApproved && s.stockUpdater != nil {
+	if tx.Status == StatusApproved {
 		s.decreaseStock(ctx, tx, req.Items)
 	}
 
@@ -141,7 +137,7 @@ func (s *Service) decreaseStock(ctx context.Context, tx Transaction, items []Ite
 	stockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stockTimeout)
 	defer cancel()
 
-	if err := s.stockUpdater.DecreaseStock(stockCtx, tx.ID.String(), items); err != nil {
+	if err := s.stockUpdater.DecreaseStock(stockCtx, tx.ID, items); err != nil {
 		s.logger.Error("stock update failed", "transaction_id", tx.ID, "error", err)
 	}
 }
@@ -157,4 +153,25 @@ func (s *Service) declineUnknownBank(ctx context.Context, id uuid.UUID) (tx Tran
 	}
 
 	return tx, true, nil
+}
+
+// SalesTotal sums up the transactions of all merchants created at or after from and before to: the total of the
+// approved ones and the number of approved and declined ones.
+//
+// Errors: a *ValidationError with the field "to" when to is not after from; any other error comes from the
+// repository.
+func (s *Service) SalesTotal(ctx context.Context, from, to time.Time) (SalesTotal, error) {
+	if !to.After(from) {
+		return SalesTotal{}, &ValidationError{Field: "to", Code: "invalid"}
+	}
+
+	queryCtx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+
+	total, err := s.repo.SalesTotal(queryCtx, from, to)
+	if err != nil {
+		return SalesTotal{}, fmt.Errorf("sales total: %w", err)
+	}
+
+	return total, nil
 }

@@ -30,6 +30,9 @@ func Load() (Config, error) {
 	}
 
 	internalAPISecret := os.Getenv("INTERNAL_API_SECRET")
+	if internalAPISecret == "" {
+		return Config{}, fmt.Errorf("INTERNAL_API_SECRET is not set")
+	}
 
 	return Config{Port: port, DatabaseURL: databaseURL, JWTSecret: jwtSecret, InternalAPISecret: internalAPISecret}, nil
 }
