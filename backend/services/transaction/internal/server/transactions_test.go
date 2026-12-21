@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/stretchr/testify/assert"
@@ -61,6 +62,23 @@ func (r *memoryRepository) Decline(
 	reason transaction.DeclineReason,
 ) (transaction.Transaction, error) {
 	return r.saveResult(id, transaction.StatusDeclined, reason)
+}
+
+// SalesTotal sums up all stored transactions. It ignores the period, because the transactions kept here have no
+// creation time; the period itself is tested in the postgres package.
+func (r *memoryRepository) SalesTotal(_ context.Context, _, _ time.Time) (transaction.SalesTotal, error) {
+	var total transaction.SalesTotal
+	for _, tx := range r.byKey {
+		switch tx.Status {
+		case transaction.StatusApproved:
+			total.Total += tx.Amount
+			total.ApprovedCount++
+		case transaction.StatusDeclined:
+			total.DeclinedCount++
+		}
+	}
+
+	return total, nil
 }
 
 func (r *memoryRepository) saveResult(

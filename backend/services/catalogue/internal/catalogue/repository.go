@@ -37,14 +37,20 @@ func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
-func (r *ArticleRepository) fetchAll(ctx context.Context, search string, limit, offset int) ([]Article, error) {
+func (r *ArticleRepository) fetchAll(ctx context.Context, filter ArticleFilter, limit, offset int) ([]Article, error) {
 	// An empty search gives the pattern %%, which matches every article.
-	pattern := "%" + escapeLike(search) + "%"
+	pattern := "%" + escapeLike(filter.Search) + "%"
 
+	// A filter that is not set is NULL, so its condition is true for every article.
 	rows, err := r.db.Query(ctx, articleQuery+`
-		WHERE a.name ILIKE $1 OR a.code ILIKE $1
+		WHERE (a.name ILIKE $1 OR a.code ILIKE $1)
+		  AND ($2::int IS NULL OR a.category_id = $2)
+		  AND ($3::bigint IS NULL OR (a.price * 100)::bigint >= $3)
+		  AND ($4::bigint IS NULL OR (a.price * 100)::bigint <= $4)
+		  AND ($5::boolean IS NULL OR (a.available_quantity > 0) = $5)
 		ORDER BY a.code
-		LIMIT $2 OFFSET $3`, pattern, limit, offset)
+		LIMIT $6 OFFSET $7`,
+		pattern, filter.CategoryID, filter.MinPrice, filter.MaxPrice, filter.InStock, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("query articles: %w", err)
 	}

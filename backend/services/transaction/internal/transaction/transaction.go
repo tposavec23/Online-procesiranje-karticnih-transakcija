@@ -60,6 +60,13 @@ type PendingTransaction struct {
 	CardLast4      string
 }
 
+// SalesTotal sums up the store's transactions in a period. Total is the sum of the approved transactions only.
+type SalesTotal struct {
+	Total         Amount
+	ApprovedCount int
+	DeclinedCount int
+}
+
 // Repository stores and updates transactions. It must be safe for concurrent use.
 type Repository interface {
 	// CreateOrGet stores a new pending transaction. If a transaction with the same idempotency key is already
@@ -70,6 +77,9 @@ type Repository interface {
 	// Decline changes a pending transaction to declined with the reason and returns it. It fails if the transaction
 	// is not pending.
 	Decline(ctx context.Context, id uuid.UUID, reason DeclineReason) (Transaction, error)
+	// SalesTotal sums up the transactions of all merchants created at or after from and before to. With no
+	// transactions in the period it returns a zero SalesTotal.
+	SalesTotal(ctx context.Context, from, to time.Time) (SalesTotal, error)
 }
 
 var (
