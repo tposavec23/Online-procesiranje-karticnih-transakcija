@@ -106,6 +106,12 @@ func (f authorizerFunc) Authorize(ctx context.Context, a transaction.Authorizati
 
 func approve(context.Context, transaction.Authorization) error { return nil }
 
+type noopStockUpdater struct{}
+
+func (noopStockUpdater) DecreaseStock(context.Context, uuid.UUID, []transaction.Item) error {
+	return nil
+}
+
 // api is the HTTP API with a bank that answers with authorize, and the buffer it logs to.
 type api struct {
 	handler http.Handler
@@ -123,7 +129,7 @@ func newAPI(t *testing.T, authorize authorizerFunc) api {
 	logger := slog.New(slog.NewJSONHandler(&logs, nil))
 
 	banks := []transaction.BankRoute{{Bank: "bank1", Prefixes: []string{"3"}, Authorizer: authorize}}
-	transactions := transaction.NewService(repo, banks, logger)
+	transactions := transaction.NewService(repo, banks, logger, noopStockUpdater{})
 
 	return api{handler: server.New(logger, tokens, transactions), tokens: tokens, logs: &logs}
 }

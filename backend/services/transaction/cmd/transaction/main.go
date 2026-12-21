@@ -80,7 +80,7 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 		{Bank: "bank1", Prefixes: []string{"3", "4"}, Authorizer: bank1},
 		{Bank: "bank2", Prefixes: []string{"5"}, Authorizer: bank2},
 	}
-	transactions := transaction.NewServiceWithStockUpdater(postgres.NewTransactionRepository(pool), banks, logger, catalogueClient)
+	transactions := transaction.NewService(postgres.NewTransactionRepository(pool), banks, logger, catalogueClient)
 	srv := &http.Server{
 		Addr:              ":" + cfg.port,
 		Handler:           server.New(logger, tokens, transactions),

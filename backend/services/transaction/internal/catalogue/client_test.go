@@ -7,29 +7,24 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+	"uuid"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"sevenpay/backend/services/transaction/internal/transaction"
 )
 
 func TestDecreaseStock(t *testing.T) {
-	transactionID := "550e8400-e29b-41d4-a716-446655440000"
+	t.Parallel()
+
+	transactionID := uuid.NewV7()
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("expected POST, got %s", r.Method)
-		}
-
-		if r.URL.Path != "/internal/articles/stock/decrease" {
-			t.Errorf("unexpected path: %s", r.URL.Path)
-		}
-
-		if r.Header.Get("X-Internal-Secret") != "test-secret" {
-			t.Error("incorrect internal secret")
-		}
-
-		if r.Header.Get("Content-Type") != "application/json" {
-			t.Error("incorrect content type")
-		}
+		assert.Equal(t, http.MethodPost, r.Method)
+		assert.Equal(t, "/internal/articles/stock/decrease", r.URL.Path)
+		assert.Equal(t, "test-secret", r.Header.Get("X-Internal-Secret"))
+		assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
 
 		var body struct {
 			TransactionID string `json:"transactionId"`
@@ -39,44 +34,37 @@ func TestDecreaseStock(t *testing.T) {
 			} `json:"items"`
 		}
 
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Errorf("decode request: %v", err)
+		if !assert.NoError(t, json.NewDecoder(r.Body).Decode(&body)) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
 
-		if body.TransactionID != transactionID {
-			t.Error("incorrect transaction ID")
-		}
+		assert.Equal(t, transactionID.String(), body.TransactionID)
 
-		if len(body.Items) != 1 {
-			t.Error("incorrect number of items")
-		} else if body.Items[0].Code != "A001" || body.Items[0].Quantity != 2 {
-			t.Error("incorrect item data")
+		if assert.Len(t, body.Items, 1) {
+			assert.Equal(t, "A001", body.Items[0].Code)
+			assert.Equal(t, int64(2), body.Items[0].Quantity)
 		}
 
 		w.WriteHeader(http.StatusNoContent)
 	}))
-	defer server.Close()
+	t.Cleanup(server.Close)
 
 	client, err := New(server.URL, "test-secret")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 
 	err = client.DecreaseStock(ctx, transactionID, []transaction.Item{
 		{Code: "A001", Quantity: 2},
 	})
-
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 }
 
 func TestDecreaseStockFailure(t *testing.T) {
+	t.Parallel()
+
 	for _, status := range []int{
 		http.StatusBadRequest,
 		http.StatusUnauthorized,
@@ -85,36 +73,33 @@ func TestDecreaseStockFailure(t *testing.T) {
 		http.StatusServiceUnavailable,
 	} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
+			t.Parallel()
+
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(status)
 			}))
-			defer server.Close()
+			t.Cleanup(server.Close)
 
 			client, err := New(server.URL, "test-secret")
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 			defer cancel()
 
-			err = client.DecreaseStock(ctx, "550e8400-e29b-41d4-a716-446655440000", []transaction.Item{
+			err = client.DecreaseStock(ctx, uuid.NewV7(), []transaction.Item{
 				{Code: "A001", Quantity: 2},
 			})
-
-			if err == nil {
-				t.Error("expected stock update error")
-			}
+			require.Error(t, err)
 		})
 	}
 }
 
 func TestNewInvalidConfiguration(t *testing.T) {
-	if _, err := New("invalid-url", "test-secret"); err == nil {
-		t.Error("expected invalid URL error")
-	}
+	t.Parallel()
 
-	if _, err := New("http://catalogue:8081", ""); err == nil {
-		t.Error("expected missing secret error")
-	}
+	_, err := New("invalid-url", "test-secret")
+	require.Error(t, err)
+
+	_, err = New("http://catalogue:8081", "")
+	require.Error(t, err)
 }

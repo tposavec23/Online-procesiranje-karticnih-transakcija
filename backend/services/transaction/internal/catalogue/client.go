@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"uuid"
 
 	"sevenpay/backend/services/transaction/internal/transaction"
 )
@@ -42,7 +43,7 @@ func New(baseURL string, secret string) (*Client, error) {
 
 // DecreaseStock sends the sold items to the catalogue service.
 // The caller must provide a context with a deadline.
-func (c *Client) DecreaseStock(ctx context.Context, transactionID string, items []transaction.Item) error {
+func (c *Client) DecreaseStock(ctx context.Context, transactionID uuid.UUID, items []transaction.Item) error {
 	type item struct {
 		Code     string `json:"code"`
 		Quantity int64  `json:"quantity"`
@@ -54,7 +55,7 @@ func (c *Client) DecreaseStock(ctx context.Context, transactionID string, items 
 	}
 
 	body := request{
-		TransactionID: transactionID,
+		TransactionID: transactionID.String(),
 		Items:         make([]item, 0, len(items)),
 	}
 
