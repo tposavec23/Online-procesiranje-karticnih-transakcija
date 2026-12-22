@@ -16,6 +16,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -52,6 +53,14 @@ fun ArticleFilterSheet(
 
     val minPrice = parsePriceInput(minText)
     val maxPrice = parsePriceInput(maxText)
+    val invalidMin = minText.isNotBlank() && minPrice == null
+    val invalidMax = maxText.isNotBlank() && maxPrice == null
+    val invalidRange = minPrice != null && maxPrice != null && minPrice > maxPrice
+    val priceError = when {
+        invalidMin || invalidMax -> "Upiši cijenu u eurima, npr. 3,80."
+        invalidRange -> "Najniža cijena ne može biti veća od najviše."
+        else -> null
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -70,8 +79,12 @@ fun ArticleFilterSheet(
 
             SectionTitle("Cijena (€)")
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PriceField("Od", minText, { minText = it }, Modifier.weight(1f))
-                PriceField("Do", maxText, { maxText = it }, Modifier.weight(1f))
+                PriceField("Od", minText, { minText = it }, isError = invalidMin || invalidRange, Modifier.weight(1f))
+                PriceField("Do", maxText, { maxText = it }, isError = invalidMax || invalidRange, Modifier.weight(1f))
+            }
+            if (priceError != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(priceError, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
             }
 
             SectionTitle("Dostupnost")
@@ -84,6 +97,7 @@ fun ArticleFilterSheet(
             Spacer(Modifier.height(24.dp))
             Button(
                 onClick = { onApply(filter.copy(minPrice = minPrice, maxPrice = maxPrice, inStock = inStock)) },
+                enabled = priceError == null,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Raspberry)
@@ -121,6 +135,7 @@ private fun PriceField(
     label: String,
     text: String,
     onTextChange: (String) -> Unit,
+    isError: Boolean,
     modifier: Modifier = Modifier
 ) {
     OutlinedTextField(
@@ -128,6 +143,7 @@ private fun PriceField(
         onValueChange = onTextChange,
         modifier = modifier,
         label = { Text(label) },
+        isError = isError,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         shape = RoundedCornerShape(14.dp),
