@@ -225,7 +225,8 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             onCategorySelected = catalogueViewModel::onCategorySelected,
                             onRetryCategories = catalogueViewModel::loadCategories,
                             filter = filter,
-                            onApplyFilter = catalogueViewModel::applyFilter
+                            onApplyFilter = catalogueViewModel::applyFilter,
+                            onClearFilter = catalogueViewModel::clearFilter
                         )
                     }
                 }
@@ -467,7 +468,8 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                             onCategorySelected = catalogueViewModel::onCategorySelected,
                             onRetryCategories = catalogueViewModel::loadCategories,
                             filter = filter,
-                            onApplyFilter = catalogueViewModel::applyFilter
+                            onApplyFilter = catalogueViewModel::applyFilter,
+                            onClearFilter = catalogueViewModel::clearFilter
                         )
                     }
                 }

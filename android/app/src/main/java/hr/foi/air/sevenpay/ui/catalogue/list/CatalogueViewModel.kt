@@ -87,6 +87,10 @@ class CatalogueViewModel(
         startLoad(delayMillis = 0)
     }
 
+    fun clearFilter() {
+        applyFilter(ArticleFilter(categoryId = _filter.value.categoryId))
+    }
+
     fun loadArticles() {
         startLoad(delayMillis = 0)
     }

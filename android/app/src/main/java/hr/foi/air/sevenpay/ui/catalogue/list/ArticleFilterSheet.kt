@@ -1,5 +1,6 @@
 package hr.foi.air.sevenpay.ui.catalogue.list
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -45,6 +47,7 @@ import hr.foi.air.sevenpay.ui.theme.Raspberry
 fun ArticleFilterSheet(
     filter: ArticleFilter,
     onApply: (ArticleFilter) -> Unit,
+    onClear: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var minText by rememberSaveable { mutableStateOf(filter.minPrice?.let(::formatPriceInput).orEmpty()) }
@@ -95,14 +98,25 @@ fun ArticleFilterSheet(
             }
 
             Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = { onApply(filter.copy(minPrice = minPrice, maxPrice = maxPrice, inStock = inStock)) },
-                enabled = priceError == null,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Raspberry)
-            ) {
-                Text("Primijeni", fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(
+                    onClick = onClear,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, Raspberry),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Raspberry)
+                ) {
+                    Text("Očisti filtre", fontWeight = FontWeight.SemiBold)
+                }
+                Button(
+                    onClick = { onApply(filter.copy(minPrice = minPrice, maxPrice = maxPrice, inStock = inStock)) },
+                    enabled = priceError == null,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Raspberry)
+                ) {
+                    Text("Primijeni", fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }

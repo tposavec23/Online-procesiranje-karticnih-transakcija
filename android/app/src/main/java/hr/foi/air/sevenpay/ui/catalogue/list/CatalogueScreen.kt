@@ -85,7 +85,8 @@ fun CatalogueScreen(
     onCategorySelected: (Int?) -> Unit = {},
     onRetryCategories: () -> Unit = {},
     filter: ArticleFilter = ArticleFilter(),
-    onApplyFilter: (ArticleFilter) -> Unit = {}
+    onApplyFilter: (ArticleFilter) -> Unit = {},
+    onClearFilter: () -> Unit = {}
 ) {
     // The text is kept here so typing stays smooth. The view model only gets the search term.
     var queryText by rememberSaveable { mutableStateOf(initialQuery) }
@@ -289,6 +290,10 @@ fun CatalogueScreen(
             filter = filter,
             onApply = { newFilter ->
                 onApplyFilter(newFilter)
+                showFilters = false
+            },
+            onClear = {
+                onClearFilter()
                 showFilters = false
             },
             onDismiss = { showFilters = false }
