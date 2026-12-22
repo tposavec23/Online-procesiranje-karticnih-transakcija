@@ -136,7 +136,7 @@ class CatalogueViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (term.isEmpty()) {
+            if (term.isEmpty() && !filter.hasPriceOrStock) {
                 CatalogueUiState.Error("Dohvat artikala nije uspio. Provjerite vezu i pokušajte ponovno.")
             } else {
                 CatalogueUiState.Error("Pretraživanje nije uspjelo. Provjerite vezu i pokušajte ponovno.")
