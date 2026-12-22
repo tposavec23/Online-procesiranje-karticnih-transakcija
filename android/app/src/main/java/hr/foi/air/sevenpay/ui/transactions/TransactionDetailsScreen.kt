@@ -146,7 +146,7 @@ private fun Details(state: TransactionDetailsUiState.Success) {
         Icon(imageVector = Icons.Outlined.Lock, contentDescription = null)
         Spacer(Modifier.width(12.dp))
         Text(
-            text = "Puni broj kartice i CVV se ne spremaju; prikazuju se samo zadnje četiri znamenke.",
+            text = "Puni broj kartice se ne sprema; prikazuju se samo zadnje četiri znamenke.",
             fontSize = 13.sp
         )
     }
