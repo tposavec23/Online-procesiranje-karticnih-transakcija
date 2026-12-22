@@ -84,6 +84,8 @@ type Repository interface {
 	// List returns the transactions of all merchants, the newest first. With no transactions it returns an empty
 	// list.
 	List(ctx context.Context) ([]Transaction, error)
+	// Get returns the transaction with the id, of any merchant. It returns ErrNotFound if there is none.
+	Get(ctx context.Context, id uuid.UUID) (Transaction, error)
 }
 
 var (

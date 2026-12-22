@@ -18,7 +18,7 @@ const (
 	// decision is still saved.
 	resultTimeout = 5 * time.Second
 	stockTimeout  = 2 * time.Second
-	// queryTimeout is the deadline of reading the sales total or the list of transactions.
+	// queryTimeout is the deadline of reading transactions or the sales total.
 	queryTimeout = 2 * time.Second
 )
 
@@ -189,4 +189,19 @@ func (s *Service) List(ctx context.Context) ([]Transaction, error) {
 	}
 
 	return transactions, nil
+}
+
+// Get returns the transaction with the id, of any merchant.
+//
+// Errors: ErrNotFound if there is no such transaction; any other error comes from the repository.
+func (s *Service) Get(ctx context.Context, id uuid.UUID) (Transaction, error) {
+	queryCtx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+
+	tx, err := s.repo.Get(queryCtx, id)
+	if err != nil {
+		return Transaction{}, fmt.Errorf("get transaction: %w", err)
+	}
+
+	return tx, nil
 }

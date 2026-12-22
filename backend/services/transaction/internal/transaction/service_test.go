@@ -548,3 +548,6 @@ func TestCharge_stockUpdatedOnlyOnce(t *testing.T) {
 	assert.Equal(t, 1, bankCalls)
 	assert.Equal(t, 1, stockCalls)
 }
+func (r *fakeRepository) Get(context.Context, uuid.UUID) (transaction.Transaction, error) {
+	return transaction.Transaction{}, transaction.ErrNotFound
+}

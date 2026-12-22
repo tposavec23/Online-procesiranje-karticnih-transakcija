@@ -360,3 +360,13 @@ func TestList_repositoryError(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, rec.Code)
 	assert.JSONEq(t, `{"error":"list transactions failed"}`, rec.Body.String())
 }
+
+func (r *memoryRepository) Get(_ context.Context, id uuid.UUID) (transaction.Transaction, error) {
+	for _, tx := range r.byKey {
+		if tx.ID == id {
+			return tx, nil
+		}
+	}
+
+	return transaction.Transaction{}, transaction.ErrNotFound
+}
