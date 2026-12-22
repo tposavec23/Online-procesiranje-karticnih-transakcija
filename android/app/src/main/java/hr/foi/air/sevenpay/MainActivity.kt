@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import hr.foi.air.sevenpay.ui.transactions.TransactionListRoute
-
+import hr.foi.air.sevenpay.ui.transactions.TransactionDetailsRoute
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,6 +102,9 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
     }
     var showSalesTotal by rememberSaveable {
         mutableStateOf(false)
+    }
+    var selectedTransactionId by rememberSaveable {
+        mutableStateOf<String?>(null)
     }
     // One id per payment, so every payment gets its own PaymentViewModel.
     var checkoutId by rememberSaveable {
@@ -170,6 +173,7 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             selectedTab = it
                             selectedArticleId = null
                             showSalesTotal = false
+                            selectedTransactionId = null
                         }
                     }
                 )
@@ -275,15 +279,27 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
 
                 // Until the transaction list (US-34) is done; it will then open this screen.
                 MerchantTab.TRANSACTIONS -> {
+                    val transactionId = selectedTransactionId
+
                     if (showSalesTotal) {
                         BackHandler {
                             showSalesTotal = false
                         }
 
                         SalesTotalRoute(onBack = { showSalesTotal = false })
+                    } else if (transactionId != null) {
+                        BackHandler {
+                            selectedTransactionId = null
+                        }
+
+                        TransactionDetailsRoute(
+                            transactionId = transactionId,
+                            onBack = { selectedTransactionId = null }
+                        )
                     } else {
                         TransactionListRoute(
                             onSalesTotalClick = { showSalesTotal = true },
+                            onTransactionClick = { selectedTransactionId = it },
                             onBrowseArticlesClick = { selectedTab = MerchantTab.ARTICLES }
                         )
                     }

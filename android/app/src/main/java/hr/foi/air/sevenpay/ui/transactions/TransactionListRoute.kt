@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 @Composable
 fun TransactionListRoute(
     onSalesTotalClick: () -> Unit,
+    onTransactionClick: (String) -> Unit,
     onBrowseArticlesClick: () -> Unit,
     viewModel: TransactionListViewModel = viewModel(factory = TransactionListViewModel.Factory)
 ) {
@@ -22,6 +23,7 @@ fun TransactionListRoute(
     TransactionListScreen(
         state = state,
         onRetry = viewModel::load,
+        onTransactionClick = onTransactionClick,
         onSalesTotalClick = onSalesTotalClick,
         onBrowseArticlesClick = onBrowseArticlesClick
     )

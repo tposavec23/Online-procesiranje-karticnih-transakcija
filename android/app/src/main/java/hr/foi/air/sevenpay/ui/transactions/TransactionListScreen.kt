@@ -62,6 +62,7 @@ private val DeclinedText = Color(0xFF9B1C1C)
 fun TransactionListScreen(
     state: TransactionListUiState,
     onRetry: () -> Unit,
+    onTransactionClick: (String) -> Unit,
     onSalesTotalClick: () -> Unit,
     onBrowseArticlesClick: () -> Unit
 ) {
@@ -111,7 +112,7 @@ fun TransactionListScreen(
                         )
                     }
                     items(day.transactions, key = { it.transaction.id }) { row ->
-                        TransactionCard(row)
+                        TransactionCard(row, onClick = { onTransactionClick(row.transaction.id) })
                     }
                 }
             }
@@ -153,9 +154,9 @@ private fun SalesTotalCard(onClick: () -> Unit) {
 }
 
 // How a transaction looks in the list, by its status and the reason it was declined.
-data class StatusStyle(val label: String, val background: Color, val color: Color)
+internal data class StatusStyle(val label: String, val background: Color, val color: Color)
 
-fun statusStyle(status: TransactionStatus?): StatusStyle = when (status) {
+internal fun statusStyle(status: TransactionStatus?): StatusStyle = when (status) {
     TransactionStatus.APPROVED -> StatusStyle("Odobrena", InStockBackground, InStockText)
     TransactionStatus.DECLINED -> StatusStyle("Odbijena", DeclinedBackground, DeclinedText)
     TransactionStatus.PENDING -> StatusStyle("U obradi", UnavailableBackground, UnavailableText)
@@ -169,7 +170,7 @@ private fun detail(transaction: Transaction): String = when (transaction.decline
 }
 
 @Composable
-private fun TransactionCard(row: TransactionRow) {
+private fun TransactionCard(row: TransactionRow, onClick: () -> Unit) {
     val transaction = row.transaction
     val style = statusStyle(transaction.status)
     val icon = when {
@@ -181,6 +182,7 @@ private fun TransactionCard(row: TransactionRow) {
     }
 
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
