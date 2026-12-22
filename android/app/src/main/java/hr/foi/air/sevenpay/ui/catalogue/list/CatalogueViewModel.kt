@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import hr.foi.air.sevenpay.SevenPayApplication
 import hr.foi.air.sevenpay.core.data.CatalogueRepository
 import hr.foi.air.sevenpay.core.data.CategoryRepository
+import hr.foi.air.sevenpay.core.model.ArticleFilter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -30,14 +31,13 @@ class CatalogueViewModel(
     val categoriesState: StateFlow<CatalogueCategoriesUiState> =
         _categoriesState.asStateFlow()
 
-    private val _selectedCategoryId = MutableStateFlow<Int?>(null)
-    val selectedCategoryId: StateFlow<Int?> = _selectedCategoryId.asStateFlow()
+    private val _filter = MutableStateFlow(ArticleFilter())
+    val filter: StateFlow<ArticleFilter> = _filter.asStateFlow()
 
-    private var loadedCategoryId: Int? = null
-
-    // The latest term the user asked for, and the term the shown results belong to.
+    // The latest term the user asked for, and the term and filter the shown results belong to.
     private var searchTerm = ""
     private var loadedTerm = ""
+    private var loadedFilter = ArticleFilter()
 
     private var loadJob: Job? = null
     private var loadMoreJob: Job? = null
@@ -58,7 +58,7 @@ class CatalogueViewModel(
 
             try {
                 val categories = categoryRepository.getCategories()
-                val selectedId = _selectedCategoryId.value
+                val selectedId = _filter.value.categoryId
 
                 if (selectedId != null && categories.none { it.id == selectedId }) {
                     onCategorySelected(null)
@@ -77,9 +77,13 @@ class CatalogueViewModel(
     }
 
     fun onCategorySelected(categoryId: Int?) {
-        if (_selectedCategoryId.value == categoryId) return
+        applyFilter(_filter.value.copy(categoryId = categoryId))
+    }
 
-        _selectedCategoryId.value = categoryId
+    fun applyFilter(filter: ArticleFilter) {
+        if (filter == _filter.value) return
+
+        _filter.value = filter
         startLoad(delayMillis = 0)
     }
 
@@ -107,16 +111,16 @@ class CatalogueViewModel(
         loadMoreJob?.cancel()
         loadJob = viewModelScope.launch {
             if (delayMillis > 0) delay(delayMillis)
-            fetchFirstPage(searchTerm, _selectedCategoryId.value)
+            fetchFirstPage(searchTerm, _filter.value)
         }
     }
 
-    private suspend fun fetchFirstPage(term: String, categoryId: Int?) {
+    private suspend fun fetchFirstPage(term: String, filter: ArticleFilter) {
         _state.value = CatalogueUiState.Loading
         _state.value = try {
-            val articles = catalogueRepository.getArticles(PAGE_SIZE, 0, term, categoryId)
+            val articles = catalogueRepository.getArticles(PAGE_SIZE, 0, term, filter)
             loadedTerm = term
-            loadedCategoryId = categoryId
+            loadedFilter = filter
             when {
                 articles.isNotEmpty() -> CatalogueUiState.Success(
                     articles = articles,
@@ -142,13 +146,13 @@ class CatalogueViewModel(
         if (loadJob?.isActive == true) return
 
         val term = loadedTerm
-        val categoryId = loadedCategoryId
+        val filter = loadedFilter
         _state.value = current.copy(isLoadingMore = true, loadMoreFailed = false)
 
         loadMoreJob = viewModelScope.launch {
             try {
                 val next = catalogueRepository.getArticles(
-                    PAGE_SIZE, current.articles.size, term, categoryId
+                    PAGE_SIZE, current.articles.size, term, filter
                 )
                 _state.value = CatalogueUiState.Success(
                     articles = current.articles + next,

@@ -37,6 +37,18 @@ internal fun stockStatus(quantity: Int) = when {
 internal fun formatPrice(cents: Long): String =
     String.format(Locale.GERMANY, "%.2f €", BigDecimal.valueOf(cents, 2))
 
+private val priceInput = Regex("""\d{1,7}([.,]\d{1,2})?""")
+
+// Turns euros such as "3,80" or "3.80" into cents, or null when the text is not a valid price.
+internal fun parsePriceInput(text: String): Long? {
+    val value = text.trim()
+    if (!priceInput.matches(value)) return null
+    return value.replace(',', '.').toBigDecimal().movePointRight(2).longValueExact()
+}
+
+internal fun formatPriceInput(cents: Long): String =
+    BigDecimal.valueOf(cents, 2).toPlainString().replace('.', ',')
+
 @Composable
 internal fun StockChip(quantity: Int) {
     val status = stockStatus(quantity)

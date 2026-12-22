@@ -202,8 +202,7 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                         val categoriesState by catalogueViewModel.categoriesState
                             .collectAsStateWithLifecycle()
 
-                        val selectedCategoryId by catalogueViewModel.selectedCategoryId
-                            .collectAsStateWithLifecycle()
+                        val filter by catalogueViewModel.filter.collectAsStateWithLifecycle()
 
                         CatalogueScreen(
                             state = state,
@@ -223,9 +222,10 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                             onQueryChange = catalogueViewModel::onQueryChange,
                             onClearQuery = catalogueViewModel::clearQuery,
                             categoriesState = categoriesState,
-                            selectedCategoryId = selectedCategoryId,
                             onCategorySelected = catalogueViewModel::onCategorySelected,
-                            onRetryCategories = catalogueViewModel::loadCategories
+                            onRetryCategories = catalogueViewModel::loadCategories,
+                            filter = filter,
+                            onApplyFilter = catalogueViewModel::applyFilter
                         )
                     }
                 }
@@ -446,8 +446,7 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                         val categoriesState by catalogueViewModel.categoriesState
                             .collectAsStateWithLifecycle()
 
-                        val selectedCategoryId by catalogueViewModel.selectedCategoryId
-                            .collectAsStateWithLifecycle()
+                        val filter by catalogueViewModel.filter.collectAsStateWithLifecycle()
 
                         CatalogueScreen(
                             state = state,
@@ -465,9 +464,10 @@ private fun AdminHome(user: User, onLogout: () -> Unit) {
                             onClearQuery = catalogueViewModel::clearQuery,
                             showAddToCart = false,
                             categoriesState = categoriesState,
-                            selectedCategoryId = selectedCategoryId,
                             onCategorySelected = catalogueViewModel::onCategorySelected,
-                            onRetryCategories = catalogueViewModel::loadCategories
+                            onRetryCategories = catalogueViewModel::loadCategories,
+                            filter = filter,
+                            onApplyFilter = catalogueViewModel::applyFilter
                         )
                     }
                 }

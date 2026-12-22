@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,8 +30,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -50,6 +54,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hr.foi.air.sevenpay.core.model.Article
+import hr.foi.air.sevenpay.core.model.ArticleFilter
 import hr.foi.air.sevenpay.core.model.Category
 import hr.foi.air.sevenpay.ui.catalogue.sampleArticles
 import hr.foi.air.sevenpay.ui.theme.Border
@@ -77,12 +82,14 @@ fun CatalogueScreen(
     showAddToCart: Boolean = true,
     categoriesState: CatalogueCategoriesUiState =
         CatalogueCategoriesUiState.Success(emptyList()),
-    selectedCategoryId: Int? = null,
     onCategorySelected: (Int?) -> Unit = {},
-    onRetryCategories: () -> Unit = {}
+    onRetryCategories: () -> Unit = {},
+    filter: ArticleFilter = ArticleFilter(),
+    onApplyFilter: (ArticleFilter) -> Unit = {}
 ) {
     // The text is kept here so typing stays smooth. The view model only gets the search term.
     var queryText by rememberSaveable { mutableStateOf(initialQuery) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
     val clearQuery = {
@@ -117,15 +124,26 @@ fun CatalogueScreen(
         }
         Spacer(Modifier.height(16.dp))
 
-        SearchField(
-            text = queryText,
-            onTextChange = { value ->
-                val limited = value.take(MAX_QUERY_LENGTH)
-                queryText = limited
-                onQueryChange(limited)
-            },
-            onClear = clearQuery
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SearchField(
+                text = queryText,
+                onTextChange = { value ->
+                    val limited = value.take(MAX_QUERY_LENGTH)
+                    queryText = limited
+                    onQueryChange(limited)
+                },
+                onClear = clearQuery,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            FilterButton(
+                isActive = filter.hasPriceOrStock,
+                onClick = {
+                    focusManager.clearFocus()
+                    showFilters = true
+                }
+            )
+        }
 
         Spacer(Modifier.height(12.dp))
 
@@ -133,7 +151,7 @@ fun CatalogueScreen(
             CatalogueCategoriesUiState.Loading -> {
                 CategoryFilterRow(
                     categories = emptyList(),
-                    selectedCategoryId = selectedCategoryId,
+                    selectedCategoryId = filter.categoryId,
                     onCategorySelected = onCategorySelected
                 )
 
@@ -148,7 +166,7 @@ fun CatalogueScreen(
             is CatalogueCategoriesUiState.Success -> {
                 CategoryFilterRow(
                     categories = categoriesState.categories,
-                    selectedCategoryId = selectedCategoryId,
+                    selectedCategoryId = filter.categoryId,
                     onCategorySelected = onCategorySelected
                 )
             }
@@ -156,7 +174,7 @@ fun CatalogueScreen(
             is CatalogueCategoriesUiState.Error -> {
                 CategoryFilterRow(
                     categories = emptyList(),
-                    selectedCategoryId = selectedCategoryId,
+                    selectedCategoryId = filter.categoryId,
                     onCategorySelected = onCategorySelected
                 )
 
@@ -192,7 +210,7 @@ fun CatalogueScreen(
 
             CatalogueUiState.Empty -> CenteredContent {
                 Text(
-                    text = if (selectedCategoryId != null) {
+                    text = if (filter.categoryId != null) {
                         "U odabranoj kategoriji nema artikala."
                     } else {
                         "Trenutno nema dostupnih artikala."
@@ -265,20 +283,32 @@ fun CatalogueScreen(
             }
         }
     }
+
+    if (showFilters) {
+        ArticleFilterSheet(
+            filter = filter,
+            onApply = { newFilter ->
+                onApplyFilter(newFilter)
+                showFilters = false
+            },
+            onDismiss = { showFilters = false }
+        )
+    }
 }
 
 @Composable
 private fun SearchField(
     text: String,
     onTextChange: (String) -> Unit,
-    onClear: () -> Unit
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
 
     OutlinedTextField(
         value = text,
         onValueChange = onTextChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         placeholder = { Text("Pretraži po nazivu ili šifri", color = SecondaryText) },
         leadingIcon = {
             Icon(Icons.Outlined.Search, contentDescription = null, tint = SecondaryText)
@@ -302,6 +332,23 @@ private fun SearchField(
             unfocusedBorderColor = Border
         )
     )
+}
+
+@Composable
+private fun FilterButton(isActive: Boolean, onClick: () -> Unit) {
+    OutlinedIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(56.dp),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, if (isActive) Raspberry else Border),
+        colors = IconButtonDefaults.outlinedIconButtonColors(containerColor = Color.White)
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.FilterList,
+            contentDescription = "Filteri",
+            tint = if (isActive) Raspberry else SecondaryText
+        )
+    }
 }
 
 @Composable
@@ -470,7 +517,7 @@ private fun CatalogueScreenCategoriesPreview() {
                     Category(4, "Pića", "")
                 )
             ),
-            selectedCategoryId = 1
+            filter = ArticleFilter(categoryId = 1)
         )
     }
 }
@@ -491,7 +538,7 @@ private fun CatalogueScreenEmptyCategoryPreview() {
                     Category(3, "Peciva", "")
                 )
             ),
-            selectedCategoryId = 3
+            filter = ArticleFilter(categoryId = 3)
         )
     }
 }
