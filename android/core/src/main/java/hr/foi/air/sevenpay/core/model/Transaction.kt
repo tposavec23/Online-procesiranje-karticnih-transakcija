@@ -13,7 +13,9 @@ data class Transaction(
     val bank: String?,
     val cardLast4: String,
     val createdAt: String,
-    val updatedAt: String
+    val updatedAt: String,
+    // Sent only with the details of one transaction, so it is null elsewhere.
+    val idempotencyKey: String? = null
 )
 
 enum class TransactionStatus {
