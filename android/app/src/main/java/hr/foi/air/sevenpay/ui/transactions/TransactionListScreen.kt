@@ -153,9 +153,9 @@ private fun SalesTotalCard(onClick: () -> Unit) {
 }
 
 // How a transaction looks in the list, by its status and the reason it was declined.
-private data class StatusStyle(val label: String, val background: Color, val color: Color)
+data class StatusStyle(val label: String, val background: Color, val color: Color)
 
-private fun statusStyle(status: TransactionStatus?): StatusStyle = when (status) {
+fun statusStyle(status: TransactionStatus?): StatusStyle = when (status) {
     TransactionStatus.APPROVED -> StatusStyle("Odobrena", InStockBackground, InStockText)
     TransactionStatus.DECLINED -> StatusStyle("Odbijena", DeclinedBackground, DeclinedText)
     TransactionStatus.PENDING -> StatusStyle("U obradi", UnavailableBackground, UnavailableText)
