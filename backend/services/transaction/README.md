@@ -57,6 +57,21 @@ The response is the transaction. A declined one also has a `declineReason`: `iss
 | 403 | `{"error": "forbidden"}` | the user is not a merchant |
 | 500 | `{"error": "charge failed"}` | any other error, such as the database |
 
+### Transaction list
+
+`GET /api/transactions` needs a merchant's token and returns the transactions of the whole store, of all merchants, the newest first, including the `pending` ones. Each has the same fields as the response of a charge. With no transactions the response is `[]`:
+
+```
+curl -s localhost:8083/api/transactions -H "Authorization: Bearer $TOKEN"
+```
+
+| Status | Body | When |
+|---|---|---|
+| 200 | an array of transactions | the user is a merchant and the database answers |
+| 401 | `{"error": "missing or invalid token"}` | no valid token |
+| 403 | `{"error": "forbidden"}` | the user is not a merchant |
+| 500 | `{"error": "list transactions failed"}` | any other error, such as the database |
+
 ### Sales total
 
 `GET /api/sales/total?from=…&to=…` needs a merchant's token and returns the sales of the whole store, of all merchants, in the period: transactions created at or after `from` and before `to`. Both are RFC 3339 times with an offset, such as `2026-11-03T00:00:00+01:00`; to include a whole last day, `to` is the start of the next day. In a URL the `+` of the offset is sent as `%2B`.

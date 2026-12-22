@@ -70,6 +70,10 @@ func (r *fakeRepository) SalesTotal(_ context.Context, from, to time.Time) (tran
 	return r.salesTotal, nil
 }
 
+func (r *fakeRepository) List(context.Context) ([]transaction.Transaction, error) {
+	return nil, nil
+}
+
 func (r *fakeRepository) saveResult(
 	ctx context.Context,
 	id uuid.UUID,

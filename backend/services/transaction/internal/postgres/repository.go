@@ -116,6 +116,23 @@ func (r *TransactionRepository) SalesTotal(ctx context.Context, from, to time.Ti
 	return total, nil
 }
 
+// List returns the transactions of all merchants, the newest first. The id, a UUIDv7, orders transactions created
+// at the same time.
+func (r *TransactionRepository) List(ctx context.Context) ([]transaction.Transaction, error) {
+	rows, err := r.pool.Query(ctx, `SELECT `+columns+` FROM transaction.transactions
+		ORDER BY created_at DESC, id DESC`)
+	if err != nil {
+		return nil, fmt.Errorf("select transactions: %w", err)
+	}
+	transactions, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (transaction.Transaction, error) {
+		return scanTransaction(row)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read transactions: %w", err)
+	}
+
+	return transactions, nil
+}
 func scanTransaction(row pgx.Row) (transaction.Transaction, error) {
 	var tx transaction.Transaction
 	err := row.Scan(&tx.ID, &tx.MerchantID, &tx.Amount, &tx.Status, &tx.DeclineReason, &tx.Bank, &tx.CardLast4,

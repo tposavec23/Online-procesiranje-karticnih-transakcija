@@ -180,3 +180,23 @@ func TestSalesTotal(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, transaction.SalesTotal{}, later, "transactions created before the period are not counted")
 }
+
+func TestList(t *testing.T) {
+	repo, pool := newRepository(t)
+	older, _, err := repo.CreateOrGet(t.Context(), newPendingTransaction(t, pool))
+	require.NoError(t, err)
+	newer, _, err := repo.CreateOrGet(t.Context(), newPendingTransaction(t, pool))
+	require.NoError(t, err)
+
+	list, err := repo.List(t.Context())
+
+	require.NoError(t, err)
+	// The database may hold other transactions, so only the order of these two is checked.
+	var ids []uuid.UUID
+	for _, tx := range list {
+		if tx.ID == older.ID || tx.ID == newer.ID {
+			ids = append(ids, tx.ID)
+		}
+	}
+	assert.Equal(t, []uuid.UUID{newer.ID, older.ID}, ids, "the newest first")
+}

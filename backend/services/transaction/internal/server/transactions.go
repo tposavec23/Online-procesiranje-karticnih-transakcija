@@ -111,3 +111,22 @@ func handleCharge(logger *slog.Logger, transactions *transaction.Service) http.H
 		}
 	})
 }
+
+// handleList answers with the transactions of the whole store, the newest first.
+func handleList(logger *slog.Logger, transactions *transaction.Service) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		list, err := transactions.List(r.Context())
+		if err != nil {
+			logger.Error("list transactions failed", "error", err)
+			writeError(w, logger, http.StatusInternalServerError, "list transactions failed")
+			return
+		}
+
+		// Not nil, so a store with no transactions gets [] and not null.
+		response := make([]transactionResponse, 0, len(list))
+		for _, tx := range list {
+			response = append(response, toResponse(tx))
+		}
+		writeJSON(w, logger, http.StatusOK, response)
+	})
+}

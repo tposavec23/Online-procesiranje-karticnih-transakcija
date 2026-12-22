@@ -18,7 +18,7 @@ const (
 	// decision is still saved.
 	resultTimeout = 5 * time.Second
 	stockTimeout  = 2 * time.Second
-	// queryTimeout is the deadline of reading the sales total.
+	// queryTimeout is the deadline of reading the sales total or the list of transactions.
 	queryTimeout = 2 * time.Second
 )
 
@@ -174,4 +174,19 @@ func (s *Service) SalesTotal(ctx context.Context, from, to time.Time) (SalesTota
 	}
 
 	return total, nil
+}
+
+// List returns the transactions of all merchants, the newest first.
+//
+// Errors: any error comes from the repository.
+func (s *Service) List(ctx context.Context) ([]Transaction, error) {
+	queryCtx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+
+	transactions, err := s.repo.List(queryCtx)
+	if err != nil {
+		return nil, fmt.Errorf("list transactions: %w", err)
+	}
+
+	return transactions, nil
 }

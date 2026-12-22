@@ -80,6 +80,9 @@ type Repository interface {
 	// SalesTotal sums up the transactions of all merchants created at or after from and before to. With no
 	// transactions in the period it returns a zero SalesTotal.
 	SalesTotal(ctx context.Context, from, to time.Time) (SalesTotal, error)
+	// List returns the transactions of all merchants, the newest first. With no transactions it returns an empty
+	// list.
+	List(ctx context.Context) ([]Transaction, error)
 }
 
 var (
