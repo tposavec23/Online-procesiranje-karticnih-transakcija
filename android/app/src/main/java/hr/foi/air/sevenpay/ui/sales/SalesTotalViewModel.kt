@@ -31,10 +31,6 @@ class SalesTotalViewModel(
     // The request for the previous period, cancelled when the merchant picks a new one.
     private var loadJob: Job? = null
 
-    init {
-        load()
-    }
-
     fun setFrom(date: LocalDate) {
         _state.update { it.copy(from = date, period = null) }
         load()
@@ -55,6 +51,13 @@ class SalesTotalViewModel(
         }
         _state.update { it.copy(from = from, to = today, period = period) }
         load()
+    }
+
+    // Called whenever the screen opens: the ViewModel outlives the screen, so a sale made in the meantime
+    // would otherwise be missing. A quick period is picked again, in case the day changed since.
+    fun refresh() {
+        val period = _state.value.period
+        if (period != null) selectPeriod(period) else load()
     }
 
     fun load() {
