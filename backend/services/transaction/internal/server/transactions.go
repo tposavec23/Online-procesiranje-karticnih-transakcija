@@ -26,12 +26,6 @@ type transactionResponse struct {
 	UpdatedAt     time.Time `json:"updatedAt"`
 }
 
-// transactionDetailsResponse is a transaction with all of its stored fields.
-type transactionDetailsResponse struct {
-	transactionResponse
-	IdempotencyKey uuid.UUID `json:"idempotencyKey"`
-}
-
 func toResponse(tx transaction.Transaction) transactionResponse {
 	return transactionResponse{
 		ID:            tx.ID,
@@ -139,6 +133,12 @@ func handleList(logger *slog.Logger, transactions *transaction.Service) http.Han
 
 // handleGet answers with one transaction of the store.
 func handleGet(logger *slog.Logger, transactions *transaction.Service) http.Handler {
+	// transactionDetailsResponse is a transaction with all of its stored fields.
+	type transactionDetailsResponse struct {
+		transactionResponse
+		IdempotencyKey uuid.UUID `json:"idempotencyKey"`
+	}
+
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id, err := uuid.Parse(r.PathValue("id"))
 		if err != nil {
