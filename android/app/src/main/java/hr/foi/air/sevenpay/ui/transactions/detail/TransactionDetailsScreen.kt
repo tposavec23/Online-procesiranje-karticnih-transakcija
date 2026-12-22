@@ -1,4 +1,4 @@
-package hr.foi.air.sevenpay.ui.transactions
+package hr.foi.air.sevenpay.ui.transactions.detail
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -39,6 +39,7 @@ import hr.foi.air.sevenpay.ui.catalogue.formatPrice
 import hr.foi.air.sevenpay.ui.theme.Border
 import hr.foi.air.sevenpay.ui.theme.LightRose
 import hr.foi.air.sevenpay.ui.theme.SecondaryText
+import hr.foi.air.sevenpay.ui.transactions.list.statusStyle
 import java.time.format.DateTimeFormatter
 
 private val DATE_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy. HH:mm")

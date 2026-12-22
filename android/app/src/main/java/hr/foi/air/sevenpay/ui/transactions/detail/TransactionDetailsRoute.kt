@@ -1,4 +1,4 @@
-package hr.foi.air.sevenpay.ui.transactions
+package hr.foi.air.sevenpay.ui.transactions.detail
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect

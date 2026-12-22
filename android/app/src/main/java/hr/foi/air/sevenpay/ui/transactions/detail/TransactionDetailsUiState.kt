@@ -1,4 +1,4 @@
-package hr.foi.air.sevenpay.ui.transactions
+package hr.foi.air.sevenpay.ui.transactions.detail
 
 import hr.foi.air.sevenpay.core.model.Transaction
 import java.time.LocalDateTime

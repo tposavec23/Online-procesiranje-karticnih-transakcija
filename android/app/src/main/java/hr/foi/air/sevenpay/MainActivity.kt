@@ -50,8 +50,8 @@ import hr.foi.air.sevenpay.ui.theme.SevenPayTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
-import hr.foi.air.sevenpay.ui.transactions.TransactionListRoute
-import hr.foi.air.sevenpay.ui.transactions.TransactionDetailsRoute
+import hr.foi.air.sevenpay.ui.transactions.list.TransactionListRoute
+import hr.foi.air.sevenpay.ui.transactions.detail.TransactionDetailsRoute
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
