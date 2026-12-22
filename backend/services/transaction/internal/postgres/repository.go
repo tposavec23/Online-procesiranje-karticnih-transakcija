@@ -14,8 +14,8 @@ import (
 	"sevenpay/backend/services/transaction/internal/transaction"
 )
 
-const columns = `id, merchant_id, (amount * 100)::bigint, status, coalesce(decline_reason, ''), coalesce(bank, ''),
-	card_last4, created_at, updated_at`
+const columns = `id, merchant_id, idempotency_key, (amount * 100)::bigint, status, coalesce(decline_reason, ''),
+	coalesce(bank, ''), card_last4, created_at, updated_at`
 
 // TransactionRepository implements transaction.Repository. It is safe for concurrent use.
 type TransactionRepository struct {
@@ -133,10 +133,25 @@ func (r *TransactionRepository) List(ctx context.Context) ([]transaction.Transac
 
 	return transactions, nil
 }
+
+// Get returns the transaction with the id, of any merchant. It returns transaction.ErrNotFound if there is none.
+func (r *TransactionRepository) Get(ctx context.Context, id uuid.UUID) (transaction.Transaction, error) {
+	row := r.pool.QueryRow(ctx, `SELECT `+columns+` FROM transaction.transactions WHERE id = $1`, id)
+	tx, err := scanTransaction(row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return transaction.Transaction{}, transaction.ErrNotFound
+	}
+	if err != nil {
+		return transaction.Transaction{}, fmt.Errorf("select transaction %s: %w", id, err)
+	}
+
+	return tx, nil
+}
+
 func scanTransaction(row pgx.Row) (transaction.Transaction, error) {
 	var tx transaction.Transaction
-	err := row.Scan(&tx.ID, &tx.MerchantID, &tx.Amount, &tx.Status, &tx.DeclineReason, &tx.Bank, &tx.CardLast4,
-		&tx.CreatedAt, &tx.UpdatedAt)
+	err := row.Scan(&tx.ID, &tx.MerchantID, &tx.IdempotencyKey, &tx.Amount, &tx.Status, &tx.DeclineReason, &tx.Bank,
+		&tx.CardLast4, &tx.CreatedAt, &tx.UpdatedAt)
 
 	return tx, err
 }
