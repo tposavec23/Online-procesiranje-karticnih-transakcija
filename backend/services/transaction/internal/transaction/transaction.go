@@ -40,15 +40,16 @@ type Amount int64
 
 // Transaction is a charge stored in the database.
 type Transaction struct {
-	ID            uuid.UUID
-	MerchantID    int
-	Amount        Amount
-	Status        Status
-	DeclineReason DeclineReason
-	Bank          Bank
-	CardLast4     string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	ID             uuid.UUID
+	MerchantID     int
+	IdempotencyKey uuid.UUID
+	Amount         Amount
+	Status         Status
+	DeclineReason  DeclineReason
+	Bank           Bank
+	CardLast4      string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 // PendingTransaction is a new charge that is not stored yet. Repository stores it with the status pending.
@@ -91,6 +92,8 @@ var (
 	ErrBankInvalidRequest = errors.New("transaction: request does not fit the bank's format")
 	// ErrBankDeclined is returned by an Authorizer when the bank declines the payment.
 	ErrBankDeclined = errors.New("transaction: the bank declined the charge")
+	// ErrNotFound is returned when there is no transaction with the asked id.
+	ErrNotFound = errors.New("transaction: not found")
 )
 
 // ValidationError is returned when a field of a charge request is invalid. Field is the name of the field and Code
