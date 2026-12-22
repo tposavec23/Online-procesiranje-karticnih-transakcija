@@ -130,7 +130,7 @@ class CatalogueViewModel(
                     articles = articles,
                     hasMore = articles.size == PAGE_SIZE
                 )
-                term.isEmpty() -> CatalogueUiState.Empty
+                term.isEmpty() && !filter.hasPriceOrStock -> CatalogueUiState.Empty
                 else -> CatalogueUiState.NoResults(term)
             }
         } catch (e: CancellationException) {

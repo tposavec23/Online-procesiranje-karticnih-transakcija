@@ -223,7 +223,9 @@ fun CatalogueScreen(
 
             is CatalogueUiState.NoResults -> NoResultsContent(
                 query = state.query,
-                onClear = clearQuery
+                hasFilter = filter.hasPriceOrStock,
+                onClearQuery = clearQuery,
+                onClearFilter = onClearFilter
             )
 
             is CatalogueUiState.Error -> CenteredContent {
@@ -359,8 +361,16 @@ private fun FilterButton(isActive: Boolean, onClick: () -> Unit) {
 @Composable
 private fun NoResultsContent(
     query: String,
-    onClear: () -> Unit
+    hasFilter: Boolean,
+    onClearQuery: () -> Unit,
+    onClearFilter: () -> Unit
 ) {
+    val message = when {
+        !hasFilter -> "Nijedan artikl ne odgovara upitu „$query”. Provjeri naziv ili šifru."
+        query.isEmpty() -> "Nijedan artikl ne odgovara odabranim filterima."
+        else -> "Nijedan artikl ne odgovara pretrazi i odabranim filterima."
+    }
+
     CenteredContent {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
@@ -379,22 +389,35 @@ private fun NoResultsContent(
             Text("Nema rezultata", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Nijedan artikl ne odgovara upitu „$query”. Provjeri naziv ili šifru.",
+                text = message,
                 fontSize = 14.sp,
                 color = SecondaryText,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(20.dp))
-            OutlinedButton(
-                onClick = onClear,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, Raspberry),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Raspberry)
-            ) {
-                Text("Očisti pretragu", fontWeight = FontWeight.SemiBold)
+            if (query.isNotEmpty()) {
+                ClearButton("Očisti pretragu", onClearQuery)
+            }
+            if (query.isNotEmpty() && hasFilter) {
+                Spacer(Modifier.height(8.dp))
+            }
+            if (hasFilter) {
+                ClearButton("Očisti filtre", onClearFilter)
             }
         }
+    }
+}
+
+@Composable
+private fun ClearButton(text: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, Raspberry),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Raspberry)
+    ) {
+        Text(text, fontWeight = FontWeight.SemiBold)
     }
 }
 
