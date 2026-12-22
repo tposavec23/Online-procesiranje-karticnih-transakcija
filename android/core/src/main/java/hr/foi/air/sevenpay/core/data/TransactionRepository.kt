@@ -17,6 +17,8 @@ interface TransactionRepository {
     suspend fun charge(idempotencyKey: String, card: Card, items: List<CartItem>): Transaction
     // Total of approved sales in [from, to): "from" is included, "to" is not.
     suspend fun salesTotal(from: Instant, to: Instant): SalesTotal
+    // All transactions of the store, the newest first.
+    suspend fun transactions(): List<Transaction>
 }
 
 class NetworkTransactionRepository(
@@ -41,4 +43,6 @@ class NetworkTransactionRepository(
 
     override suspend fun salesTotal(from: Instant, to: Instant): SalesTotal =
         api.salesTotal(from.toString(), to.toString())
+
+    override suspend fun transactions(): List<Transaction> = api.transactions()
 }

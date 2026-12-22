@@ -7,12 +7,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
 fun SalesTotalRoute(
+    onBack: () -> Unit,
     viewModel: SalesTotalViewModel = viewModel(factory = SalesTotalViewModel.Factory)
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     SalesTotalScreen(
         state = state,
+        onBack = onBack,
         onFromChange = viewModel::setFrom,
         onPeriodSelect = viewModel::selectPeriod,
         onToChange = viewModel::setTo,

@@ -49,10 +49,13 @@ import androidx.compose.material3.HorizontalDivider
 import hr.foi.air.sevenpay.ui.theme.DarkRaspberry
 import hr.foi.air.sevenpay.ui.theme.LightRose
 import hr.foi.air.sevenpay.ui.theme.Raspberry
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.IconButton
 
 @Composable
 fun SalesTotalScreen(
     state: SalesTotalUiState,
+    onBack: () -> Unit,
     onPeriodSelect: (QuickPeriod) -> Unit,
     onFromChange: (LocalDate) -> Unit,
     onToChange: (LocalDate) -> Unit,
@@ -63,7 +66,12 @@ fun SalesTotalScreen(
             .fillMaxSize()
             .padding(16.dp)
     ) {
-        Text(text = "Ukupna prodaja", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(imageVector = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Natrag")
+            }
+            Text(text = "Ukupna prodaja", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        }
         Spacer(Modifier.height(16.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

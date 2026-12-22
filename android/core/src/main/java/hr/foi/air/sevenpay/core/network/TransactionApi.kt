@@ -15,7 +15,9 @@ interface TransactionApi {
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body request: ChargeRequest
     ): Transaction
-
+    // All transactions of the store, the newest first.
+    @GET("api/transactions")
+    suspend fun transactions(): List<Transaction>
     @GET("api/sales/total")
     suspend fun salesTotal(
         // RFC 3339 times in UTC, e.g. 2026-12-01T00:00:00Z; "to" is exclusive.
