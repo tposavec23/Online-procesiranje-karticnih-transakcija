@@ -1,4 +1,4 @@
-package hr.foi.air.sevenpay.ui.transactions
+package hr.foi.air.sevenpay.ui.transactions.list
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider

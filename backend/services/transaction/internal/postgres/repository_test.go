@@ -200,3 +200,20 @@ func TestList(t *testing.T) {
 	}
 	assert.Equal(t, []uuid.UUID{newer.ID, older.ID}, ids, "the newest first")
 }
+
+func TestGet(t *testing.T) {
+	repo, pool := newRepository(t)
+	pending := newPendingTransaction(t, pool)
+	created, _, err := repo.CreateOrGet(t.Context(), pending)
+	require.NoError(t, err)
+
+	got, err := repo.Get(t.Context(), created.ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, created, got)
+	assert.Equal(t, pending.IdempotencyKey, got.IdempotencyKey)
+
+	_, err = repo.Get(t.Context(), uuid.NewV7())
+
+	assert.ErrorIs(t, err, transaction.ErrNotFound)
+}

@@ -19,6 +19,8 @@ interface TransactionRepository {
     suspend fun salesTotal(from: Instant, to: Instant): SalesTotal
     // All transactions of the store, the newest first.
     suspend fun transactions(): List<Transaction>
+    // One transaction with all of its stored fields.
+    suspend fun transaction(id: String): Transaction
 }
 
 class NetworkTransactionRepository(
@@ -45,4 +47,5 @@ class NetworkTransactionRepository(
         api.salesTotal(from.toString(), to.toString())
 
     override suspend fun transactions(): List<Transaction> = api.transactions()
+    override suspend fun transaction(id: String): Transaction = api.transaction(id)
 }

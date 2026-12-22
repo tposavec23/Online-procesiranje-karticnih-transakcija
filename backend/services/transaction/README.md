@@ -72,6 +72,23 @@ curl -s localhost:8083/api/transactions -H "Authorization: Bearer $TOKEN"
 | 403 | `{"error": "forbidden"}` | the user is not a merchant |
 | 500 | `{"error": "list transactions failed"}` | any other error, such as the database |
 
+### Transaction details
+
+`GET /api/transactions/{id}` needs a merchant's token and returns one transaction of the store, of any merchant. It has the fields of the response of a charge and `idempotencyKey`:
+
+```
+curl -s localhost:8083/api/transactions/$ID -H "Authorization: Bearer $TOKEN"
+```
+
+| Status | Body | When |
+|---|---|---|
+| 200 | the transaction | it exists |
+| 400 | `{"field": "id", "error": "invalid"}` | the id is not a UUID |
+| 401 | `{"error": "missing or invalid token"}` | no valid token |
+| 403 | `{"error": "forbidden"}` | the user is not a merchant |
+| 404 | `{"error": "transaction not found"}` | no transaction has the id |
+| 500 | `{"error": "get transaction failed"}` | any other error, such as the database |
+
 ### Sales total
 
 `GET /api/sales/total?from=…&to=…` needs a merchant's token and returns the sales of the whole store, of all merchants, in the period: transactions created at or after `from` and before `to`. Both are RFC 3339 times with an offset, such as `2026-11-03T00:00:00+01:00`; to include a whole last day, `to` is the start of the next day. In a URL the `+` of the offset is sent as `%2B`.
