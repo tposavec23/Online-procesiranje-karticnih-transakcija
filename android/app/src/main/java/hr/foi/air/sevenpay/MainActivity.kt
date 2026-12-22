@@ -277,7 +277,7 @@ private fun MerchantHome(user: User, onLogout: () -> Unit) {
                     onLogoutClick = onLogout
                 )
 
-                // Until the transaction list (US-34) is done; it will then open this screen.
+
                 MerchantTab.TRANSACTIONS -> {
                     val transactionId = selectedTransactionId
 
