@@ -11,7 +11,10 @@ interface CatalogueApi {
         @Query("limit") limit: Int,
         @Query("offset") offset: Int,
         @Query("q") search: String?,
-        @Query("categoryId") categoryId: Int? = null
+        @Query("categoryId") categoryId: Int?,
+        @Query("minPrice") minPrice: Long?,
+        @Query("maxPrice") maxPrice: Long?,
+        @Query("inStock") inStock: Boolean?
     ): List<Article>
 
     @GET("api/articles/{id}")

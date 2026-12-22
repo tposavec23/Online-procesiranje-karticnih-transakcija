@@ -12,7 +12,7 @@ sealed interface CatalogueUiState {
     ) : CatalogueUiState
     data object Empty : CatalogueUiState
 
-    // The search found nothing. query is the term that was searched.
+    // The search or the filters found nothing. query is the term that was searched.
     data class NoResults(val query: String) : CatalogueUiState
 
     data class Error(val message: String) : CatalogueUiState
