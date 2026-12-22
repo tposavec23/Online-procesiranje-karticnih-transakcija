@@ -43,12 +43,13 @@ func (r *memoryRepository) CreateOrGet(
 		return tx, false, nil
 	}
 	tx := transaction.Transaction{
-		ID:         uuid.NewV7(),
-		MerchantID: t.MerchantID,
-		Amount:     t.Amount,
-		Status:     transaction.StatusPending,
-		Bank:       t.Bank,
-		CardLast4:  t.CardLast4,
+		ID:             uuid.NewV7(),
+		MerchantID:     t.MerchantID,
+		Amount:         t.Amount,
+		Status:         transaction.StatusPending,
+		Bank:           t.Bank,
+		CardLast4:      t.CardLast4,
+		IdempotencyKey: t.IdempotencyKey,
 	}
 	r.byKey[t.IdempotencyKey] = tx
 
@@ -93,6 +94,20 @@ func (r *memoryRepository) List(context.Context) ([]transaction.Transaction, err
 	return slices.SortedFunc(maps.Values(r.byKey), func(a, b transaction.Transaction) int {
 		return b.ID.Compare(a.ID)
 	}), nil
+}
+
+// get asks for the transaction with the id as the user.
+func (a api) get(t *testing.T, user auth.User, id string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	token, err := a.tokens.Issue(user)
+	require.NoError(t, err)
+	r := httptest.NewRequest(http.MethodGet, "/api/transactions/"+id, nil)
+	r.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	a.handler.ServeHTTP(rec, r)
+
+	return rec
 }
 
 func (r *memoryRepository) saveResult(
@@ -369,4 +384,35 @@ func (r *memoryRepository) Get(_ context.Context, id uuid.UUID) (transaction.Tra
 	}
 
 	return transaction.Transaction{}, transaction.ErrNotFound
+}
+
+func TestGet(t *testing.T) {
+	t.Parallel()
+
+	a := newAPI(t, approve)
+	key := uuid.New().String()
+	charged := a.charge(t, merchant, key, validBody)
+	require.Equal(t, http.StatusCreated, charged.Code)
+
+	rec := a.get(t, merchant, strings.TrimPrefix(charged.Header().Get("Location"), "/api/transactions/"))
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	var got struct {
+		IdempotencyKey string `json:"idempotencyKey"`
+		Amount         int64  `json:"amount"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
+	assert.Equal(t, key, got.IdempotencyKey)
+	assert.Equal(t, int64(1299), got.Amount)
+}
+
+func TestGet_errors(t *testing.T) {
+	t.Parallel()
+
+	a := newAPI(t, approve)
+
+	assert.Equal(t, http.StatusNotFound, a.get(t, merchant, uuid.New().String()).Code)
+	assert.Equal(t, http.StatusBadRequest, a.get(t, merchant, "abc").Code)
+	admin := auth.User{ID: 1, Role: auth.RoleAdmin}
+	assert.Equal(t, http.StatusForbidden, a.get(t, admin, uuid.New().String()).Code)
 }

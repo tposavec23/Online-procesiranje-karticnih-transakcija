@@ -16,6 +16,7 @@ func New(logger *slog.Logger, tokens *auth.Tokens, transactions *transaction.Ser
 	merchant := tokens.RequireRole(auth.RoleMerchant)
 	mux.Handle("POST /api/transactions", merchant(handleCharge(logger, transactions)))
 	mux.Handle("GET /api/transactions", merchant(handleList(logger, transactions)))
+	mux.Handle("GET /api/transactions/{id}", merchant(handleGet(logger, transactions)))
 	mux.Handle("GET /api/sales/total", merchant(handleSalesTotal(logger, transactions)))
 
 	return mux
